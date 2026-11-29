@@ -64,7 +64,7 @@ amove 4.3 6.3 ; marker wtriangled marker_size   ; rmove 0 -0.30 ; write "wtriang
 ! PostScript markers (PSZD / Zapf Dingbats)
 !-----------------------------------------------------------------------
 
-if isghostscript() then
+if is_ghostscript() then
 
     amove 5 5.3
     write "PostScript Markers (Zapf Dingbats)"
