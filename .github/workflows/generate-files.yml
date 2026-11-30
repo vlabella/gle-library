@@ -1,37 +1,35 @@
 #
-# -- generate-files.yml - Generates the Makefiles and Include files
-#                         commits the changes to the main branch
+# -- generate-files.yml - Verifies that the generated Makefiles and
+#                         global include file are up to date
 #
-name: Generate Makefiles and Include File
+
+name: Verify Makefiles and Include File
+
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  verify-generated-files:
     runs-on: ubuntu-latest
-    # Steps represent a sequence of tasks that will be executed as part of the job
+
     steps:
       - name: Checkout GLE Library
         uses: actions/checkout@v7
 
-      - name: update apt
-        run: sudo apt update
-
-      - name: install packages
-        run: sudo apt install python3
-
-      - name: Generate Makefile and Global Include
-        working-directory: ${{github.workspace}}
+      - name: Generate Makefiles and Global Include
         run: |
-          cd scripts ; python3 gen_makefile.py ; python3 gen_include.py
+          cd scripts
+          python3 gen_makefile.py
+          python3 gen_include.py
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: Automatic Regenaration of Makefiles and Include File
+      - name: Verify generated files are up to date
+        run: |
+          if ! git diff --exit-code; then
+            echo "::error::Generated Makefiles or include files are out of date."
+            echo "::error::Run scripts/gen_makefile.py and scripts/gen_include.py and commit the results."
+            exit 1
+          fi
