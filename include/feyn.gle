@@ -4,7 +4,7 @@
 !                                                                      !
 ! Modified BSD License                                                 !
 !                                                                      !
-! Copyright (C) Andrey Grozin, 1993-2022.                              !
+! Copyright (C) Andrey Grozin, 1993-2026.                              !
 !                                                                      !
 ! Redistribution and use in source and binary forms, with or without   !
 ! modification, are permitted provided that the following conditions   !
@@ -36,7 +36,13 @@
 !                                                                      !
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-! Drawing Feynman diagrams, version 1.1.3
+! Drawing Feynman diagrams, version 1.2
+! for documentation see
+! Drawing Feynman diagrams with GLE,
+! Comp. Phys. Commun. 283 (2023) 108590
+! [https://arxiv.org/abs/2207.01351]
+! new features in the version 1.2:
+! https://arxiv.org/abs/2611.29526
 
 ! variable names beginning with F are reserved for internal use
 
@@ -53,21 +59,20 @@
 ! fx1,fy1,...     - temporary coordinates
 ! f1,f2,...       - temporary variables
 ! fi,fm,fd        - for loops
-! flastl$         - type of last drawn line
 ! fcirc           - the arc is a circle
 
 ! sin table
-fs1 = 0.156434465040230869010105319467
-fs2 = 0.309016994374947424102293417183
-fs3 = 0.453990499739546791560408366358
-fs4 = 0.587785252292473129168705954639
-fs5 = 0.707106781186547524400844362105
-fs6 = 0.809016994374947424102293417183
-fs7 = 0.891006524188367862359709571414
-fs8 = 0.951056516295153572116439333379
-fs9 = 0.987688340595137726190040247693
+fs1 = sin(0.05*pi)
+fs2 = sin(0.1*pi)
+fs3 = sin(0.15*pi)
+fs4 = sin(0.2*pi)
+fs5 = sin(0.25*pi)
+fs6 = sin(0.3*pi)
+fs7 = sin(0.35*pi)
+fs8 = sin(0.4*pi)
+fs9 = sin(0.45*pi)
 
-fe = 0.01 ! lines shorter than FE cm are not drawn
+fe = 0.001 ! lines shorter than FE cm are not drawn
 
 DefLWidth = 0.03
 set lwidth DefLWidth ! line width
@@ -78,6 +83,17 @@ set font texcmr ! TeX roman
 set just cc     ! centered
 text \chardef{-}{\char{$7b}}\def\mi{\setfont{texmi}}
 
+!!!!!!!!!
+! Setup !
+!!!!!!!!!
+
+Gap = 0
+DefGapL = 0.1
+DefGapA = 0.05
+GapL = DefGapL  ! length
+GapA = DefGapA  ! amplitude
+GapC$ = "white"
+
 ! internal - setup for straight line
 sub Feyn x y
     ffx = x
@@ -87,7 +103,7 @@ sub Feyn x y
     fy = ypos()
     x = x-fx
     y = y-fy
-    fl = sqrt(sqr(x)+sqr(y))
+    fl = sqrt(x^2+y^2)
     if fl<fe then
         fl = -1
     else ! finding slope
@@ -105,6 +121,21 @@ sub Feyn x y
             end if
         end if
     end if
+    if Gap>0 then
+	if fl>0 then
+	    amove fx fy
+	    begin origin
+		begin rotate fa
+		    amove Gap*fl 0
+		    begin origin
+			amove -GapL -GapA
+			box 2*GapL 2*GapA fill GapC$ nobox
+		    end origin
+		end rotate
+	    end origin
+	end if
+	Gap = 0
+    end if
 end sub
 
 CircleD = 1  ! orientation of circles
@@ -117,12 +148,11 @@ sub FeynC x y
     fsy = ypos()
     ffx = fsx
     ffy = fsy
-    fc = 1
     fx = x
     fy = y
     fx1 = ffx-x
     fy1 = ffy-y
-    fr = sqrt(sqr(fx1)+sqr(fy1))
+    fr = sqrt(fx1^2+fy1^2)
     fl = 360
     fc = CircleD
     ! finding slope center - initial
@@ -142,6 +172,20 @@ sub FeynC x y
                 fa = 180*(1.5-atn(fx1/fy1)/pi)
             end if
         end if
+	if Gap>0 then
+	    fg1 = fa+fc*Gap*fl
+	    fg2 = 180*GapL/(pi*fr)
+	    amove fx fy
+	    begin origin
+		begin rotate fg1
+		    begin path fill GapC$
+			narc fr+GapA fg2 -fg2
+			arc fr-GapA -fg2 fg2
+		    end path
+		end rotate
+	    end origin
+	    Gap = 0
+	end if
     end if
 end sub
 
@@ -150,7 +194,7 @@ sub Feyn2 xx yy x y
     fsx = xpos()
     fsy = ypos()
     fcirc = -1
-    if sqr(x-fsx)+sqr(y-fsy)<sqr(fe) then
+    if (x-fsx)^2+(y-fsy)^2<fe^2 then
         ! circle
         fcirc = 1
         @FeynC 0.5*(fsx+xx) 0.5*(fsy+yy)
@@ -164,15 +208,15 @@ sub Feyn2 xx yy x y
         fr = fx1*fy2-fx2*fy1
         fxx = xx
         fyy = yy
-        if abs(fr)<sqr(fe) then
+        if abs(fr)<fe^2 then
             fr = -1
         else ! finding center
             fc = -sgn(fr)
-            fx = xx+0.5/fr*(sqr(fy1)*fy2-sqr(fy2)*fy1+sqr(fx1)*fy2-sqr(fx2)*fy1)
-            fy = yy+0.5/fr*(sqr(fx2)*fx1-sqr(fx1)*fx2+sqr(fy2)*fx1-sqr(fy1)*fx2)
+            fx = xx+0.5/fr*(fy1^2*fy2-fy2^2*fy1+fx1^2*fy2-fx2^2*fy1)
+            fy = yy+0.5/fr*(fx2^2*fx1-fx1^2*fx2+fy2^2*fx1-fy1^2*fx2)
             fx1 = fsx-fx
             fy1 = fsy-fy
-            fr = sqrt(sqr(fx1)+sqr(fy1))
+            fr = sqrt(fx1^2+fy1^2)
             ! finding slope center - initial
             if abs(fy1)<abs(fx1) then
                 if fx1>0 then
@@ -190,8 +234,8 @@ sub Feyn2 xx yy x y
             ! finding angular length
             fx2 = x-fx
             fy2 = y-fy
-            f1 = (fx1*fy2-fx2*fy1)/sqr(fr)*fc ! sin
-            f2 = (fx1*fx2+fy1*fy2)/sqr(fr)    ! cos
+            f1 = (fx1*fy2-fx2*fy1)/fr^2*fc    ! sin
+            f2 = (fx1*fx2+fy1*fy2)/fr^2       ! cos
             if f1<0 then                      ! pi .. 2*pi
                 if abs(f1)>abs(f2) then       ! 5*pi/4 .. 7*pi/4
                     if f2<0 then              ! 5*pi/4 .. 3*pi/2
@@ -221,13 +265,30 @@ sub Feyn2 xx yy x y
                     end if
                 end if
             end if
+	    if Gap>0 then
+		fg1 = fa+fc*Gap*fl
+		fg2 = 180*GapL/(pi*fr)
+		amove fx fy
+		begin origin
+		    begin rotate fg1
+			begin path fill GapC$
+			    narc fr+GapA fg2 -fg2
+			    arc fr-GapA -fg2 fg2
+			end path
+		    end rotate
+		end origin
+		Gap = 0
+	    end if
         end if
     end if
 end sub
 
+!!!!!!!!!!!!!!!!
+! Fermion line !
+!!!!!!!!!!!!!!!!
+
 ! Fermion line from the current point to x,y
 sub Fermion x y
-    flastl$ = "Fermion"
     @Feyn x y
     if fl>0 then
         begin origin
@@ -241,7 +302,6 @@ end sub
 
 ! Fermion line - circle with the center x,y
 sub FermionC x y
-    flastl$ = "FermionC"
     @FeynC x y
     amove x y
     if fr<DotR then
@@ -254,7 +314,6 @@ end sub
 
 ! Fermion line from the current point via xx,yy to x,y
 sub Fermion2 xx yy x y
-    flastl$ = "Fermion2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @FermionC fx fy
@@ -284,7 +343,6 @@ DoubleE = 0 ! skew correction at the end
 
 ! Double line from the current point to x,y
 sub Double x y
-    flastl$ = "Double"
     @Feyn x y
     if fl>0 then
         begin origin
@@ -305,7 +363,6 @@ end sub
 
 ! Double line - circle with the center x,y
 sub DoubleC x y
-    flastl = "DoubleC"
     @FeynC x y
     if fr<DoubleA then
         circle DoubleA fill FillC$
@@ -319,7 +376,6 @@ end sub
 
 ! Double line from the current point via xx,yy to x,y
 sub Double2 xx yy x y
-    flastl$ = "Double2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @DoubleC fx fy
@@ -330,8 +386,8 @@ sub Double2 xx yy x y
             amove fx fy
             begin origin
                 begin rotate fa
-                    DoubleB = DoubleB*DoubleA/fr*180/pi
-                    DoubleE = DoubleE*DoubleA/fr*180/pi
+                    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+                    DoubleE = DoubleE*DoubleA*180/(pi*fr)
                     if fc>0 then
                         arc fr+DoubleA DoubleB fl-DoubleE
                         arc fr-DoubleA -DoubleB fl+DoubleE
@@ -348,6 +404,10 @@ sub Double2 xx yy x y
     DoubleE = 0
 end sub
 
+!!!!!!!!!!!!!!!
+! Dashed line !
+!!!!!!!!!!!!!!!
+
 DefDashL = 0.3
 DefDashF = 0.5
 DashL = DefDashL  ! period
@@ -359,52 +419,76 @@ DashE = 1
 ! DashB<0: the line begins with a gap of the length -DashB*(1-DashF)*DashL
 ! DashE: similarly
 
+! Calculate fn
+sub DashCalc0 fdl
+    if DashB>0 then
+	if DashE>0 then
+	    fn = fix(fl/fdl+(1-DashB-DashE)*DashF-0.5)+DashN
+	else
+	    fn = fix(fl/fdl-DashB*DashF+DashE*(1-DashF)+0.5)+DashN
+	end if
+    else
+	if DashE>0 then
+	    fn = fix(fl/fdl+DashB*(1-DashF)-DashE*DashF+0.5)+DashN
+	else
+	    fn = fix(fl/fdl+(1-DashF)*(1+DashB+DashE)+0.5)+DashN
+	end if
+    end if
+    DashN = 0
+end sub
+
+! Calculate fd, fm, f1, f2
+sub DashCalc1 ffl
+    if DashB>0 then
+	if DashE>0 then
+	    fd = ffl/(fn+(DashB+DashE-1)*DashF+1)
+	else
+	    fd = ffl/(fn+DashB*DashF-DashE*(1-DashF))
+	end if
+	f1 = ((DashB-1)*DashF+1)*fd
+    else
+	if DashE>0 then
+	    fd = ffl/(fn-DashB*(1-DashF)+DashE*DashF)
+	else
+	    fd = ffl/(fn-(1-DashF)*(1+DashB+DashE))
+	end if
+	f1 = -DashB*(1-DashF)*fd
+    end if
+    if DashE>0 then
+        fm = ffl-(1-DashF*(1-DashE))*fd
+    else
+        fm = ffl+(1-DashF)*DashE*fd
+    end if
+    f2 = DashF*fd
+end sub
+
+sub Dash1 ffl
+    @DashCalc1 ffl
+    if DashB>0 then
+	aline f2*DashB 0
+    end if
+    if DashE>0 then
+	amove ffl-f2*DashE 0
+	aline ffl 0
+    end if
+    if fn>0 then
+	for fi = f1 to fm step fd
+            begin translate fi 0
+		amove 0 0
+		aline f2 0
+            end translate
+	next fi
+    end if
+end sub
+
 ! Higgs (dashed) line from the current point to x,y
 sub Dash x y
-    flastl$ = "Dash"
     @Feyn x y
     if fl>DashL then
         begin origin
             begin rotate fa
-                if DashB>0 then
-                    if DashE>0 then
-                        fn = fix(fl/DashL-(DashB+DashE-1)*DashF-0.5)+DashN
-                        fd = fl/(fn+(DashB+DashE-1)*DashF+1)
-                        fm = fl-((DashE-1)*DashF+1)*fd
-                        aline DashB*DashF*fd 0
-                        amove fl-DashE*DashF*fd 0
-                        aline fl 0
-                    else
-                        fn = fix(fl/DashL-DashB*DashF+DashE*(1-DashF)+0.5)+DashN
-                        fd = fl/(fn+DashB*DashF-DashE*(1-DashF))
-                        fm = fl+DashE*(1-DashF)*fd
-                        aline DashB*DashF*fd 0
-                    end if
-                    f1 = ((DashB-1)*DashF+1)*fd
-                else
-                    if DashE>0 then
-                        fn = fix(fl/DashL+DashB*(1-DashF)-DashE*DashF+0.5)+DashN
-                        fd = fl/(fn-DashB*(1-DashF)+DashE*DashF)
-                        fm = fl-((DashE-1)*DashF+1)*fd
-                        amove fl-DashE*DashF*fd 0
-                        aline fl 0
-                    else
-                        fn = fix(fl/DashL+(DashB+DashE-1)*DashF+1.5)+DashN
-                        fd = fl/(fn-(DashB+DashE-1)*DashF-1)
-                        fm = fl+DashE*(1-DashF)*fd
-                    end if
-                    f1 = -DashB*(1-DashF)*fd
-                end if
-                DashN = 0
-                if fn>0 then
-                    f2 = DashF*fd
-                    for fi = f1 to fm step fd
-                        begin translate fi 0
-                            amove 0 0
-                            aline f2 0
-                        end translate
-                    next fi
-                end if
+		@DashCalc0 DashL
+		@Dash1 fl
             end rotate
         end origin
         amove ffx ffy
@@ -413,79 +497,73 @@ sub Dash x y
     end if
 end sub
 
-sub Dash0
+sub Dash0 ffr ffl ffa
     amove fx fy
     begin origin
-        fdl = DashL/fr*180/pi
         if DashB>0 then
             if DashE>0 then
-                fn = fix(fl/fdl-(DashB+DashE-1)*DashF-0.5)+DashN
-                fd = fl/(fn+(DashB+DashE-1)*DashF+1)
+                fd = ffl/(fn+(DashB+DashE-1)*DashF+1)
                 f2 = DashF*fd
                 if fc>0 then
                     f1 = ((DashB-1)*DashF+1)*fd
-                    fm = fl-((DashE-1)*DashF+1)*fd
-                    arc fr fa fa+DashB*f2
-                    arc fr fa+fl-DashE*f2 fa+fl
+                    fm = ffl-((DashE-1)*DashF+1)*fd
+                    arc ffr ffa ffa+DashB*f2
+                    arc ffr ffa+ffl-DashE*f2 ffa+ffl
                 else
                     f1 = ((DashE-1)*DashF+1)*fd
-                    fm = fl-((DashB-1)*DashF+1)*fd
-                    arc fr fa-DashB*f2 fa
-                    arc fr fa-fl fa-fl+DashE*f2
+                    fm = ffl-((DashB-1)*DashF+1)*fd
+                    arc ffr ffa-DashB*f2 ffa
+                    arc ffr ffa-ffl ffa-ffl+DashE*f2
                 end if
             else
-                fn = fix(fl/fdl-DashB*DashF+DashE*(1-DashF)+0.5)+DashN
-                fd = fl/(fn+DashB*DashF-DashE*(1-DashF))
+                fd = ffl/(fn+DashB*DashF-DashE*(1-DashF))
                 f2 = DashF*fd
                 if fc>0 then
                     f1 = ((DashB-1)*DashF+1)*fd
-                    fm = fl-DashE*(DashF-1)*fd
-                    arc fr fa fa+DashB*f2
+                    fm = ffl-DashE*(DashF-1)*fd
+                    arc ffr ffa ffa+DashB*f2
                 else
                     f1 = DashE*(DashF-1)*fd
-                    fm = fl-((DashB-1)*DashF+1)*fd
-                    arc fr fa-DashB*f2 fa
+                    fm = ffl-((DashB-1)*DashF+1)*fd
+                    arc ffr ffa-DashB*f2 ffa
                 end if
             end if
         else
             if DashE>0 then
-                fn = fix(fl/fdl+DashB*(1-DashF)-DashE*DashF+0.5)+DashN
-                fd = fl/(fn-DashB*(1-DashF)+DashE*DashF)
+                fd = ffl/(fn-DashB*(1-DashF)+DashE*DashF)
                 f2 = DashF*fd
                 if fc>0 then
                     f1 = DashB*(DashF-1)*fd
-                    fm = fl-((DashE-1)*DashF+1)*fd
-                    arc fr fa+fl-DashE*f2 fa+fl
+                    fm = ffl-((DashE-1)*DashF+1)*fd
+                    arc ffr ffa+ffl-DashE*f2 ffa+ffl
                 else
                     f1 = ((DashE-1)*DashF+1)*fd
-                    fm = fl-DashB*(DashF-1)
-                    arc fr fa-fl fa-fl+DashE*f2
+                    fm = ffl-DashB*(DashF-1)
+                    arc ffr ffa-ffl ffa-ffl+DashE*f2
                 end if
             else
-                fn = fix(fl/fdl+(DashB+DashE-1)*DashF+1.5)+DashN
-                fd = fl/(fn-(DashB+DashE-1)*DashF-1)
+                fd = ffl/(fn-(1-DashF)*(1+DashB+DashE))
                 f2 = DashF*fd
                 if fc>0 then
                     f1 = DashB*(DashF-1)*fd
-                    fm = fl-DashE*(DashF-1)*fd
+                    fm = ffl-DashE*(DashF-1)*fd
                 else
                     f1 = DashE*(DashF-1)*fd
-                    fm = fl-DashB*(DashF-1)*fd
+                    fm = ffl-DashB*(DashF-1)*fd
                 end if
             end if
         end if
-        DashN = 0
         if fn>0 then
             if fc>0 then
-                begin rotate fa
+                begin rotate ffa
                     for fi = f1 to fm step fd
-                        arc fr fi fi+f2
+                        arc ffr fi fi+f2
                     next fi
                 end rotate
             else
-                begin rotate fa-fl
+                begin rotate ffa-ffl
                     for fi = f1 to fm step fd
-                        arc fr fi fi+f2
+                        arc ffr fi fi+f2
                     next fi
                 end rotate
             end if
@@ -496,18 +574,17 @@ end sub
 
 ! Higgs (dashed) line - circle with the center x,y
 sub DashC x y
-    flastl$ = "DashC"
     @FeynC x y
     if fr<DotR then
         circle DotR fill FillC$
     else
-        @Dash0
+        @DashCalc0 DashL*180/(pi*fr)
+        @Dash0 fr fl fa
     end if
 end sub
 
 ! Higgs (dashed) line from the current point via xx,yy to x,y
 sub Dash2 xx yy x y
-    flastl$ = "Dash2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @DashC fx fy
@@ -515,10 +592,79 @@ sub Dash2 xx yy x y
         if fr<0 then
             @Dash x y
         else
-            @Dash0
+            @DashCalc0 DashL*180/(pi*fr)
+            @Dash0 fr fl fa
         end if
     end if
 end sub
+
+! Double dashed line
+sub DDash x y
+    @Feyn x y
+    DoubleB = DoubleB*DoubleA
+    DoubleE = DoubleE*DoubleA
+    begin origin
+        begin rotate fa
+	    if fl>DashL then
+		@DashCalc0 DashL
+		begin translate DoubleB DoubleA
+		    @Dash1 fl-DoubleB+DoubleE
+		end translate
+		begin translate -DoubleB -DoubleA
+		    @Dash1 fl+DoubleB-DoubleE
+		end translate
+	    else
+                amove DoubleB     DoubleA
+                aline fl+DoubleE  DoubleA
+                amove -DoubleB   -DoubleA
+                aline fl-DoubleE -DoubleA
+	    end if
+	end rotate
+    end origin
+    DoubleB = 0
+    DoubleE = 0
+    amove ffx ffy
+end sub
+
+! Double dashed line - circle
+sub DDashC x y
+    @FeynC x y
+    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+    DoubleE = DoubleE*DoubleA*180/(pi*fr)
+    if fr<DotR then
+        circle DotR fill FillC$
+    else
+        @DashCalc0 DashL*180/(pi*fr)
+	@Dash0 fr-fc*DoubleA fl-DoubleB+DoubleE fa+fc*DoubleB
+	@Dash0 fr+fc*DoubleA fl+DoubleB-DoubleE fa-fc*DoubleB
+    end if
+    DoubleB = 0
+    DoubleE = 0
+end sub
+
+! Double dashed line - arc
+sub DDash2 xx yy x y
+    @Feyn2 xx yy x y
+    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+    DoubleE = DoubleE*DoubleA*180/(pi*fr)
+    if fcirc>0 then
+	@DDashC fx fy
+    else
+	if fr<0 then
+	    @DDash x y
+	else
+            @DashCalc0 DashL*180/(pi*fr)
+	    @Dash0 fr-fc*DoubleA fl-DoubleB+DoubleE fa+fc*DoubleB
+	    @Dash0 fr+fc*DoubleA fl+DoubleB-DoubleE fa-fc*DoubleB
+	end if
+    end if
+    DoubleB = 0
+    DoubleE = 0
+end sub
+
+!!!!!!!!!!!!
+! Vertices !
+!!!!!!!!!!!!
 
 DefDotR = 0.03
 DotR = DefDotR   ! radius
@@ -529,31 +675,57 @@ sub Vert
     circle DotR fill FillC$
 end sub
 
+DefVertA = 0.1
+VertA = DefVertA ! size
+VertR = 0 ! rotate counterclockwise by the angle pi*VertR/n
+
+! Regular polygon
+sub PVert n
+    fd = 2*pi/n
+    fm = 2*pi-fd
+    begin origin
+	begin rotate 180*VertR/n
+	    begin path fill FillC$
+		amove 0 VertA
+		for fi = fd to fm step fd
+		    aline VertA*sin(fi) VertA*cos(fi)
+		next fi
+		aline 0 VertA
+	    end path
+	end rotate
+    end origin
+end sub
+
 ! Set color of both lines and filled circles
 sub SetColor col$
     FillC$ = col$
     set color col$
 end sub
 
+!!!!!!!!!!!!!!!
+! Dotted line !
+!!!!!!!!!!!!!!!
+
 DefDotsL = 0.15
 DotsL = DefDotsL  ! period
+DotsN = 0
+DotsB = 1  ! Beginning: gap DotsB*DotsL
+DotsE = 1  ! End:       gap DotsE*DotsL
 
 ! Dotted line from the current point to x,y
 sub Dots x y
-    flastl$ = "Dots"
     @Feyn x y
     if fl>fe then
-        fn = fix(fl/DotsL+0.5)
+        fn = fix(fl/DotsL-DotsB-DotsE+1.5)+DotsN
+	DotsN = 0
         if fn>1 then
-            fd = fl/fn
-            fm = fl-0.5*fd
+            fd = fl/(fn+DotsB+DotsE-1)
+            fm = fl-(DotsE-0.5)*fd
             begin origin
                 begin rotate fa
-                    for fi = fd to fm step fd
-                        begin translate fi 0
-                            amove 0 0
-                            circle DotR fill FillC$
-                        end translate
+                    for fi = DotsB*fd to fm step fd
+                        amove fi 0
+                        circle DotR fill FillC$
                     next fi
                 end rotate
             end origin
@@ -562,34 +734,18 @@ sub Dots x y
     amove ffx ffy
 end sub
 
-sub Dots0
-    fn = fix(fr*fl*pi/180/DotsL+0.5)
+sub Dots0 ffr ffl ffa
     if fn>1 then
-        fd = fl/fn
-        fm = fl-0.5*fd
+	fd = ffl/(fn+DotsB+DotsE-1)
+        fm = ffl-(DotsE-0.5)*fd
         amove fx fy
         begin origin
-            if fc>0 then
-                begin rotate fa
-                    for fi = fd to fm step fd
-                        begin rotate fi
-                            amove fr 0
-                            circle DotR fill FillC$
-                            amove 0 0
-                        end rotate
-                    next fi
+	    for fi = DotsB*fd to fm step fd
+                begin rotate ffa+fc*fi
+                    amove ffr 0
+                    circle DotR fill FillC$
                 end rotate
-            else
-                begin rotate fa-fl
-                    for fi = fd to fm step fd
-                        begin rotate fi
-                            amove fr 0
-                            circle DotR fill FillC$
-                            amove 0 0
-                        end rotate
-                    next fi
-                end rotate
-            end if
+            next fi
         end origin
     end if
     amove ffx ffy
@@ -597,18 +753,18 @@ end sub
 
 ! Dotted line - circle with the center x,y
 sub DotsC x y
-    flastl = "DotsC"
     @FeynC x y
     if fr<DotR then
         circle DotR fill FillC$
     else
-        @Dots0
+	fn = fix(fr*fl*pi/(180*DotsL)-DotsB-DotsE+1.5)+DotsN
+	DotsN = 0
+        @Dots0 fr fl fa
     end if
 end sub
 
 ! Dotted line from the current point via xx,yy to x,y
 sub Dots2 xx yy x y
-    flastl$ = "Dots2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @DotsC fx fy
@@ -616,10 +772,92 @@ sub Dots2 xx yy x y
         if fr<0 then
             @Dots x y
         else
-            @Dots0
+	    fn = fix(fr*fl*pi/(180*DotsL)-DotsB-DotsE+1.5)+DotsN
+	    DotsN = 0
+            @Dots0 fr fl fa
         end if
     end if
 end sub
+
+! Double dotted line !
+sub DDots x y
+    @Feyn x y
+    if fl>fe then
+        fn = fix(fl/DotsL-DotsB-DotsE+1.5)+DotsN
+	DotsN = 0
+        if fn>1 then
+	    DoubleB = DoubleB*DoubleA
+	    DoubleE = DoubleE*DoubleA
+            begin origin
+                begin rotate fa
+		    begin translate DoubleB DoubleA
+			ffl = fl-DoubleB+DoubleE
+			fd = ffl/(fn+DotsB+DotsE-1)
+			fm = ffl-(DotsE-0.5)*fd
+			for fi = DotsB*fd to fm step fd
+                            amove fi 0
+                            circle DotR fill FillC$
+			next fi
+		    end translate
+		    begin translate -DoubleB -DoubleA
+			ffl = fl+DoubleB-DoubleE
+			fd = ffl/(fn+DotsB+DotsE-1)
+			fm = ffl-(DotsE-0.5)*fd
+			for fi = DotsB*fd to fm step fd
+                            amove fi 0
+                            circle DotR fill FillC$
+			next fi
+		    end translate
+                end rotate
+            end origin
+        end if
+    end if
+    DoubleB = 0
+    DoubleE = 0
+    amove ffx ffy
+end sub
+
+! Double dotted line - circle
+sub DDotsC x y
+    @FeynC x y
+    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+    DoubleE = DoubleE*DoubleA*180/(pi*fr)
+    if fr<DotR then
+        circle DotR fill FillC$
+    else
+	fn = fix(fr*fl*pi/(180*DotsL)-DotsB-DotsE+1.5)+DotsN
+	DotsN = 0
+        @Dots0 fr-fc*DoubleA fl-DoubleB+DoubleE fa+DoubleB
+        @Dots0 fr+fc*DoubleA fl+DoubleB-DoubleE fa-DoubleB
+    end if
+    DoubleB = 0
+    DoubleE = 0
+end sub
+
+! Double dotted line - arc
+sub DDots2 xx yy x y
+    @Feyn2 xx yy x y
+    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+    DoubleE = DoubleE*DoubleA*180/(pi*fr)
+    if fcirc>0 then
+        @DDotsC fx fy
+    else
+        if fr<0 then
+            @DDots x y
+        else
+	    fn = fix(fr*fl*pi/(180*DotsL)-DotsB-DotsE+1.5)+DotsN
+	    DotsN = 0
+            @Dots0 fr-fc*DoubleA fl-DoubleB+DoubleE fa+DoubleB
+            @Dots0 fr+fc*DoubleA fl+DoubleB-DoubleE fa-DoubleB
+        end if
+    end if
+    DoubleB = 0
+    DoubleE = 0
+end sub
+
+!!!!!!!!!!!!!!!
+! Zigzag line !
+!!!!!!!!!!!!!!!
 
 DefPhotonL = 0.1
 DefPhotonA = 0.05
@@ -629,7 +867,6 @@ PhotonN = 0    ! correction to the number of half-waves
 
 ! Vector boson (zigzag) line from the current point to x,y
 sub Zigzag x y
-    flastl$ = "Zigzag"
     @Feyn x y
     if fl>0 then
         fn = fix(fl/PhotonL+0.5+PhotonN)
@@ -639,9 +876,9 @@ sub Zigzag x y
         PhotonN = 0
         fd = fl/fn
         fm = fl-0.5*fd
-        f1 = PhotonA
         begin origin
             begin rotate fa
+		f1 = PhotonA
                 for fi = 0 to fm step fd
                     begin translate fi 0
                         amove 0 0
@@ -656,14 +893,8 @@ sub Zigzag x y
     end if
 end sub
 
-sub Zigzag0
-    fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
-    if fn<1 then
-        fn = 1
-    end if
-    PhotonN = 0
-    fd = fl/fn
-    f1 = fc*PhotonA/fr
+sub Zigzag0 ffr
+    f1 = fc*PhotonA/ffr
     f2 = sin(pi*fd/360)
     f3 = cos(pi*fd/360)
     f4 = sqrt(f2^4+f1^2*f3^2*(1+2*f2^2)-f1^4*f2^2*f3^2)
@@ -693,23 +924,23 @@ sub Zigzag0
         end if
     end if
     fm = f2+(2*fix(0.5*(fn+1)+0.1)-3)*fd
-    fx1 = fr*(1+f1)*cos(pi*fd/180)
-    fy1 = fr*(1+f1)*sin(pi*fd/180)
-    fx2 = fr*(1-f1)*cos(pi*fd/90)
-    fy2 = fr*(1-f1)*sin(pi*fd/90)
-    fx3 = fr*(1-f1)*cos(pi*f2/180)
-    fy3 = fr*(1-f1)*sin(pi*f2/180)
+    fx1 = ffr*(1+f1)*cos(pi*fd/180)
+    fy1 = ffr*(1+f1)*sin(pi*fd/180)
+    fx2 = ffr*(1-f1)*cos(pi*fd/90)
+    fy2 = ffr*(1-f1)*sin(pi*fd/90)
+    fx3 = ffr*(1-f1)*cos(pi*f2/180)
+    fy3 = ffr*(1-f1)*sin(pi*f2/180)
     amove fx fy
     begin origin
         if fc>0 then
             begin rotate fa
-                amove fr 0
+                amove ffr 0
                 aline fx3 fy3
             end rotate
             if fn>2.5 then
                 for fi = f2 to fm step 2*fd
                     begin rotate fa+fi
-                        amove fr*(1-f1) 0
+                        amove ffr*(1-f1) 0
                         aline fx1 fy1
                         aline fx2 fy2
                     end rotate
@@ -718,27 +949,27 @@ sub Zigzag0
             f2 = fl-fm-fd
             if abs(fn-2*fix(0.5*fn))<0.1 then
                 begin rotate fa+fm+fd
-                    amove fr*(1-f1) 0
+                    amove ffr*(1-f1) 0
                     aline fx1 fy1
                 end rotate
                 f2 = f2-fd
                 f1 = -f1
             end if
-            fx3 = fr*(1-f1)*cos(pi*f2/180)
-            fy3 = fr*(1-f1)*sin(pi*f2/180)
+            fx3 = ffr*(1-f1)*cos(pi*f2/180)
+            fy3 = ffr*(1-f1)*sin(pi*f2/180)
             begin rotate fa+fl
                 amove fx3 -fy3
-                aline fr 0
+                aline ffr 0
             end rotate
         else
             begin rotate fa
-                amove fr 0
+                amove ffr 0
                 aline fx3 -fy3
             end rotate
             if fn>2.5 then
                 for fi = f2 to fm step 2*fd
                     begin rotate fa-fi
-                        amove fr*(1-f1) 0
+                        amove ffr*(1-f1) 0
                         aline fx1 -fy1
                         aline fx2 -fy2
                     end rotate
@@ -747,37 +978,41 @@ sub Zigzag0
             f2 = fl-fm-fd
             if abs(fn-2*fix(0.5*fn))<0.1 then
                 begin rotate fa-fm-fd
-                    amove fr*(1-f1) 0
+                    amove ffr*(1-f1) 0
                     aline fx1 -fy1
                 end rotate
                 f2 = f2-fd
                 f1 = -f1
             end if
-            fx3 = fr*(1-f1)*cos(pi*f2/180)
-            fy3 = fr*(1-f1)*sin(pi*f2/180)
+            fx3 = ffr*(1-f1)*cos(pi*f2/180)
+            fy3 = ffr*(1-f1)*sin(pi*f2/180)
             begin rotate fa-fl
                 amove fx3 fy3
-                aline fr 0
+                aline ffr 0
             end rotate
         end if
     end origin
-    amove ffx ffy
 end sub
 
 ! Vector boson (zigzag) line - circle with the center x,y
 sub ZigzagC x y
-    flastl = "ZigzagC"
     @FeynC x y
     if fr<PhotonA+fe then
         circle fr fill FillC$
     else
-        @Zigzag0
+	fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	if fn<1 then
+            fn = 1
+	end if
+	PhotonN = 0
+	fd = fl/fn
+        @Zigzag0 fr
+	amove ffx ffy
     end if
 end sub
 
 ! Vector boson (zigzag) line from the current point via xx,yy to x,y
 sub Zigzag2 xx yy x y
-    flastl$ = "Zigzag2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @ZigzagC fx fy
@@ -785,14 +1020,20 @@ sub Zigzag2 xx yy x y
         if fr<PhotonA+fe then
             @Zigzag x y
         else
-            @Zigzag0
+	    fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	    if fn<1 then
+		fn = 1
+	    end if
+	    PhotonN = 0
+	    fd = fl/fn
+            @Zigzag0 fr
+	    amove ffx ffy
         end if
     end if
 end sub
 
-! Photon line from the current point to x,y
-sub Photon x y
-    flastl$ = "Photon"
+! Double zigzag line
+sub DZigzag x y
     @Feyn x y
     if fl>0 then
         fn = fix(fl/PhotonL+0.5+PhotonN)
@@ -802,32 +1043,23 @@ sub Photon x y
         PhotonN = 0
         fd = fl/fn
         fm = fl-0.5*fd
-        f1 = PhotonA
         begin origin
             begin rotate fa
+		f1 = PhotonA
                 for fi = 0 to fm step fd
-                    begin translate fi 0
-                        amove 0       0
-                        aline 0.05*fd fs1*f1
-                        aline 0.1*fd  fs2*f1
-                        aline 0.15*fd fs3*f1
-                        aline 0.2*fd  fs4*f1
-                        aline 0.25*fd fs5*f1
-                        aline 0.3*fd  fs6*f1
-                        aline 0.35*fd fs7*f1
-                        aline 0.4*fd  fs8*f1
-                        aline 0.45*fd fs9*f1
-                        aline 0.5*fd  f1
-                        aline 0.55*fd fs9*f1
-                        aline 0.6*fd  fs8*f1
-                        aline 0.65*fd fs7*f1
-                        aline 0.7*fd  fs6*f1
-                        aline 0.75*fd fs5*f1
-                        aline 0.8*fd  fs4*f1
-                        aline 0.85*fd fs3*f1
-                        aline 0.9*fd  fs2*f1
-                        aline 0.95*fd fs1*f1
-                        aline fd      0
+                    begin translate fi DoubleA
+                        amove 0 0
+                        aline 0.5*fd f1
+                        aline fd 0
+                    end translate
+                    f1 = -f1
+                next fi
+		f1 = PhotonA
+                for fi = 0 to fm step fd
+                    begin translate fi -DoubleA
+                        amove 0 0
+                        aline 0.5*fd f1
+                        aline fd 0
                     end translate
                     f1 = -f1
                 next fi
@@ -837,14 +1069,86 @@ sub Photon x y
     end if
 end sub
 
-sub Photon0
-    fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
-    if fn<1 then
-        fn = 1
+! Double zigzag line - circle
+sub DZigzagC x y
+    @FeynC x y
+    if fr<PhotonA+DoubleA+fe then
+        circle fr fill FillC$
+    else
+	fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	if fn<1 then
+            fn = 1
+	end if
+	PhotonN = 0
+	fd = fl/fn
+        @Zigzag0 fr+DoubleA
+        @Zigzag0 fr-DoubleA
+	amove ffx ffy
     end if
-    PhotonN = 0
-    fd = fl/fn
-    f1 = fc*PhotonA/fr
+end sub
+
+! Double zigzag line - arc
+sub DZigzag2 xx yy x y
+    @Feyn2 xx yy x y
+    if fcirc>0 then
+        @DZigzagC fx fy
+    else
+        if fr<PhotonA+DoubleA+fe then
+            @DZigzag x y
+        else
+	    fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	    if fn<1 then
+		fn = 1
+	    end if
+	    PhotonN = 0
+	    fd = fl/fn
+            @Zigzag0 fr+DoubleA
+            @Zigzag0 fr-DoubleA
+	    amove ffx ffy
+        end if
+    end if
+end sub
+
+!!!!!!!!!!!!!!!
+! Photon line !
+!!!!!!!!!!!!!!!
+
+! Photon line from the current point to x,y
+sub Photon x y
+    @Feyn x y
+    if fl>0 then
+        fn = fix(fl/PhotonL+0.5+PhotonN)
+        if fn<1 then
+            fn = 1
+        end if
+        PhotonN = 0
+        fd = fl/fn
+        fm = fl-0.5*fd
+        begin origin
+            begin rotate fa
+		f1 = PhotonA
+                for fi = 0 to fm step fd
+                    begin translate fi 0
+                        amove 0 0
+			for fis = 1 to 9
+			    aline 0.05*fis*fd f1*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline 0.5*fd f1
+			for fis = 9 to 1 step -1
+			    aline (1-0.05*fis)*fd f1*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline fd 0
+                    end translate
+                    f1 = -f1
+                next fi
+            end rotate
+        end origin
+        amove ffx ffy
+    end if
+end sub
+
+sub Photon0 ffr
+    f1 = fc*PhotonA/ffr
     f2 = sin(pi*fd/360)
     f3 = cos(pi*fd/360)
     f4 = sqrt(f2^4+f1^2*f3^2*(1+2*f2^2)-f1^4*f2^2*f3^2)
@@ -877,161 +1181,59 @@ sub Photon0
     amove fx fy
     begin origin
         begin rotate fa
-            amove fr 0
-            fx1 = fr*(1-f1*fs1)*cos(1*pi*f2/1800)
-            fy1 = fr*(1-f1*fs1)*sin(1*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs2)*cos(2*pi*f2/1800)
-            fy1 = fr*(1-f1*fs2)*sin(2*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs3)*cos(3*pi*f2/1800)
-            fy1 = fr*(1-f1*fs3)*sin(3*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs4)*cos(4*pi*f2/1800)
-            fy1 = fr*(1-f1*fs4)*sin(4*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs5)*cos(5*pi*f2/1800)
-            fy1 = fr*(1-f1*fs5)*sin(5*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs6)*cos(6*pi*f2/1800)
-            fy1 = fr*(1-f1*fs6)*sin(6*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs7)*cos(7*pi*f2/1800)
-            fy1 = fr*(1-f1*fs7)*sin(7*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs8)*cos(8*pi*f2/1800)
-            fy1 = fr*(1-f1*fs8)*sin(8*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1*fs9)*cos(9*pi*f2/1800)
-            fy1 = fr*(1-f1*fs9)*sin(9*pi*f2/1800)
-            aline fx1 fc*fy1
-            fx1 = fr*(1-f1)*cos(pi*f2/180)
-            fy1 = fr*(1-f1)*sin(pi*f2/180)
+            amove ffr 0
+	    for fis = 1 to 9
+		fri = ffr*(1-f1*eval(format$(fis,"dec prepend fs")))
+		fx1 = fri*cos(fis*pi*f2/1800)
+		fy1 = fri*sin(fis*pi*f2/1800)
+		aline fx1 fc*fy1
+	    next fis
+	    fri = ffr*(1-f1)
+            fx1 = fri*cos(pi*f2/180)
+            fy1 = fri*sin(pi*f2/180)
             aline fx1 fc*fy1
         end rotate
         if fn>2.5 then
             for fi = f2 to fm step 2*fd
                 begin rotate fa+fc*fi
-                    amove fr*(1-f1) 0
-                    fx1 = fr*(1-f1*fs9)*cos(1*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs9)*sin(1*pi*fd/3600)
+                    amove ffr*(1-f1) 0
+		    for fis = 1 to 9
+			fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+			fx1 = fri*cos(fis*pi*fd/3600)
+			fy1 = fri*sin(fis*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fx1 = ffr*cos(pi*fd/360)
+                    fy1 = ffr*sin(pi*fd/360)
                     aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs8)*cos(2*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs8)*sin(2*pi*fd/3600)
+		    for fis = 1 to 9
+			fri = ffr*(1+f1*eval(format$(fis,"dec prepend fs")))
+			fx1 = fri*cos((10+fis)*pi*fd/3600)
+			fy1 = fri*sin((10+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+		    fri = ffr*(1+f1)
+                    fx1 = fri*cos(pi*fd/180)
+                    fy1 = fri*sin(pi*fd/180)
                     aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs7)*cos(3*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs7)*sin(3*pi*fd/3600)
+		    for fis = 1 to 9
+			fri = ffr*(1+f1*eval(format$(10-fis,"dec prepend fs")))
+			fx1 = fri*cos((20+fis)*pi*fd/3600)
+			fy1 = fri*sin((20+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fx1 = ffr*cos(pi*fd/120)
+                    fy1 = ffr*sin(pi*fd/120)
                     aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs6)*cos(4*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs6)*sin(4*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs5)*cos(5*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs5)*sin(5*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs4)*cos(6*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs4)*sin(6*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs3)*cos(7*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs3)*sin(7*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs2)*cos(8*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs2)*sin(8*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs1)*cos(9*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs1)*sin(9*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*cos(pi*fd/360)
-                    fy1 = fr*sin(pi*fd/360)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs1)*cos(11*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs1)*sin(11*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs2)*cos(12*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs2)*sin(12*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs3)*cos(13*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs3)*sin(13*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs4)*cos(14*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs4)*sin(14*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs5)*cos(15*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs5)*sin(15*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs6)*cos(16*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs6)*sin(16*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs7)*cos(17*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs7)*sin(17*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs8)*cos(18*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs8)*sin(18*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs9)*cos(19*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs9)*sin(19*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1)*cos(pi*fd/180)
-                    fy1 = fr*(1+f1)*sin(pi*fd/180)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs9)*cos(21*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs9)*sin(21*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs8)*cos(22*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs8)*sin(22*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs7)*cos(23*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs7)*sin(23*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs6)*cos(24*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs6)*sin(24*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs5)*cos(25*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs5)*sin(25*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs4)*cos(26*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs4)*sin(26*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs3)*cos(27*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs3)*sin(27*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs2)*cos(28*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs2)*sin(28*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1+f1*fs1)*cos(29*pi*fd/3600)
-                    fy1 = fr*(1+f1*fs1)*sin(29*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*cos(pi*fd/120)
-                    fy1 = fr*sin(pi*fd/120)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs1)*cos(31*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs1)*sin(31*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs2)*cos(32*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs2)*sin(32*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs3)*cos(33*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs3)*sin(33*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs4)*cos(34*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs4)*sin(34*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs5)*cos(35*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs5)*sin(35*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs6)*cos(36*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs6)*sin(36*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs7)*cos(37*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs7)*sin(37*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs8)*cos(38*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs8)*sin(38*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1*fs9)*cos(39*pi*fd/3600)
-                    fy1 = fr*(1-f1*fs9)*sin(39*pi*fd/3600)
-                    aline fx1 fc*fy1
-                    fx1 = fr*(1-f1)*cos(pi*fd/90)
-                    fy1 = fr*(1-f1)*sin(pi*fd/90)
+		    for fis = 1 to 9
+			fri = ffr*(1-f1*eval(format$(fis,"dec prepend fs")))
+			fx1 = fri*cos((30+fis)*pi*fd/3600)
+			fy1 = fri*sin((30+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fri = ffr*(1-f1)
+                    fx1 = fri*cos(pi*fd/90)
+                    fy1 = fri*sin(pi*fd/90)
                     aline fx1 fc*fy1
                 end rotate
             next fi
@@ -1039,122 +1241,64 @@ sub Photon0
         f2 = fl-fm-fd
         if abs(fn-2*fix(0.5*fn))<0.1 then
             begin rotate fa+fc*(fm+fd)
-                amove fr*(1-f1) 0
-                fx1 = fr*(1-f1*fs9)*cos(1*pi*fd/3600)
-                fy1 = fr*(1-f1*fs9)*sin(1*pi*fd/3600)
+                amove ffr*(1-f1) 0
+		for fis = 1 to 9
+		    fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+                    fx1 = fri*cos(fis*pi*fd/3600)
+                    fy1 = fri*sin(fis*pi*fd/3600)
+                    aline fx1 fc*fy1
+		next fis
+                fx1 = ffr*cos(pi*fd/360)
+                fy1 = ffr*sin(pi*fd/360)
                 aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs8)*cos(2*pi*fd/3600)
-                fy1 = fr*(1-f1*fs8)*sin(2*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs7)*cos(3*pi*fd/3600)
-                fy1 = fr*(1-f1*fs7)*sin(3*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs6)*cos(4*pi*fd/3600)
-                fy1 = fr*(1-f1*fs6)*sin(4*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs5)*cos(5*pi*fd/3600)
-                fy1 = fr*(1-f1*fs5)*sin(5*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs4)*cos(6*pi*fd/3600)
-                fy1 = fr*(1-f1*fs4)*sin(6*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs3)*cos(7*pi*fd/3600)
-                fy1 = fr*(1-f1*fs3)*sin(7*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs2)*cos(8*pi*fd/3600)
-                fy1 = fr*(1-f1*fs2)*sin(8*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1-f1*fs1)*cos(9*pi*fd/3600)
-                fy1 = fr*(1-f1*fs1)*sin(9*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*cos(pi*fd/360)
-                fy1 = fr*sin(pi*fd/360)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs1)*cos(11*pi*fd/3600)
-                fy1 = fr*(1+f1*fs1)*sin(11*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs2)*cos(12*pi*fd/3600)
-                fy1 = fr*(1+f1*fs2)*sin(12*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs3)*cos(13*pi*fd/3600)
-                fy1 = fr*(1+f1*fs3)*sin(13*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs4)*cos(14*pi*fd/3600)
-                fy1 = fr*(1+f1*fs4)*sin(14*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs5)*cos(15*pi*fd/3600)
-                fy1 = fr*(1+f1*fs5)*sin(15*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs6)*cos(16*pi*fd/3600)
-                fy1 = fr*(1+f1*fs6)*sin(16*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs7)*cos(17*pi*fd/3600)
-                fy1 = fr*(1+f1*fs7)*sin(17*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs8)*cos(18*pi*fd/3600)
-                fy1 = fr*(1+f1*fs8)*sin(18*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1*fs9)*cos(19*pi*fd/3600)
-                fy1 = fr*(1+f1*fs9)*sin(19*pi*fd/3600)
-                aline fx1 fc*fy1
-                fx1 = fr*(1+f1)*cos(pi*fd/180)
-                fy1 = fr*(1+f1)*sin(pi*fd/180)
+		for fis = 1 to 9
+		    fri = ffr*(1+f1*eval(format$(fis,"dec prepend fs")))
+                    fx1 = fri*cos((10+fis)*pi*fd/3600)
+                    fy1 = fri*sin((10+fis)*pi*fd/3600)
+                    aline fx1 fc*fy1
+		next fis
+                fx1 = ffr*(1+f1)*cos(pi*fd/180)
+                fy1 = ffr*(1+f1)*sin(pi*fd/180)
                 aline fx1 fc*fy1
             end rotate
             f2 = f2-fd
             f1 = -f1
         end if
         begin rotate fa+fc*fl
-            fx1 = fr*(1-f1)*cos(pi*f2/180)
-            fy1 = fr*(1-f1)*sin(pi*f2/180)
+	    fri = ffr*(1-f1)
+            fx1 = fri*cos(pi*f2/180)
+            fy1 = fri*sin(pi*f2/180)
             amove fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs9)*cos(9*pi*f2/1800)
-            fy1 = fr*(1-f1*fs9)*sin(9*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs8)*cos(8*pi*f2/1800)
-            fy1 = fr*(1-f1*fs8)*sin(8*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs7)*cos(7*pi*f2/1800)
-            fy1 = fr*(1-f1*fs7)*sin(7*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs6)*cos(6*pi*f2/1800)
-            fy1 = fr*(1-f1*fs6)*sin(6*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs5)*cos(5*pi*f2/1800)
-            fy1 = fr*(1-f1*fs5)*sin(5*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs4)*cos(4*pi*f2/1800)
-            fy1 = fr*(1-f1*fs4)*sin(4*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs3)*cos(3*pi*f2/1800)
-            fy1 = fr*(1-f1*fs3)*sin(3*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs2)*cos(2*pi*f2/1800)
-            fy1 = fr*(1-f1*fs2)*sin(2*pi*f2/1800)
-            aline fx1 -fc*fy1
-            fx1 = fr*(1-f1*fs1)*cos(1*pi*f2/1800)
-            fy1 = fr*(1-f1*fs1)*sin(1*pi*f2/1800)
-            aline fx1 -fc*fy1
-            aline fr 0
+	    for fis = 1 to 9
+		fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+		fx1 = fri*cos((10-fis)*pi*f2/1800)
+		fy1 = fri*sin((10-fis)*pi*f2/1800)
+		aline fx1 -fc*fy1
+	    next fis
+            aline ffr 0
         end rotate
     end origin
-    amove ffx ffy
 end sub
 
 ! Photon line  - circle with the center x,y
 sub PhotonC x y
-    flastl$ = "PhotonC"
     @FeynC x y
     if fr<PhotonA+fe then
         circle fr fill FillC$
     else
-        @Photon0
+	fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	if fn<1 then
+            fn = 1
+	end if
+	PhotonN = 0
+	fd = fl/fn
+        @Photon0 fr
+	amove ffx ffy
     end if
 end sub
 
 ! Photon line from the current point via xx,yy to x,y
 sub Photon2 xx yy x y
-    flastl$ = "Photon2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @PhotonC fx fy
@@ -1162,10 +1306,377 @@ sub Photon2 xx yy x y
         if fr<PhotonA+fe then
             @Photon x y
         else
-            @Photon0
+	    fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	    if fn<1 then
+		fn = 1
+	    end if
+	    PhotonN = 0
+	    fd = fl/fn
+            @Photon0 fr
+	    amove ffx ffy
         end if
     end if
 end sub
+
+! Double photon line
+sub DPhoton x y
+    @Feyn x y
+    if fl>0 then
+        fn = fix(fl/PhotonL+0.5+PhotonN)
+        if fn<1 then
+            fn = 1
+        end if
+        PhotonN = 0
+        fd = fl/fn
+        fm = fl-0.5*fd
+        begin origin
+            begin rotate fa
+		f1 = PhotonA
+                for fi = 0 to fm step fd
+                    begin translate fi DoubleA
+                        amove 0 0
+			for fis = 1 to 9
+			    aline 0.05*fis*fd f1*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline 0.5*fd f1
+			for fis = 9 to 1 step -1
+			    aline (1-0.05*fis)*fd f1*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline fd 0
+                    end translate
+                    f1 = -f1
+                next fi
+		f1 = PhotonA
+                for fi = 0 to fm step fd
+                    begin translate fi -DoubleA
+                        amove 0 0
+			for fis = 1 to 9
+			    aline 0.05*fis*fd f1*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline 0.5*fd f1
+			for fis = 9 to 1 step -1
+			    aline (1-0.05*fis)*fd f1*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline fd 0
+                    end translate
+                    f1 = -f1
+                next fi
+            end rotate
+        end origin
+        amove ffx ffy
+    end if
+end sub
+
+sub DPhoton0
+    ! fr+DoubleA
+    ffr = fr+DoubleA
+    f1 = fc*PhotonA/ffr
+    f2 = sin(pi*fd/360)
+    f3 = cos(pi*fd/360)
+    f4 = sqrt(f2^4+f1^2*f3^2*(1+2*f2^2)-f1^4*f2^2*f3^2)
+    if f1>0 then
+        f2 = (1+f1)*f2*f3*(1-(f1-f4)/(f2^2+f1^2*f3^2))
+    else
+        f2 = (1+f1)*f2*f3*(1-(f1+f4)/(f2^2+f1^2*f3^2))
+    end if
+    f2 = 180/pi*atn(f2/sqrt(1-f2^2))
+    if abs(fn-2*fix(0.5*fn))>0.1 then
+        if abs(fn-1)<0.1 then
+            fd = fl
+            f2 = 0.5*fl
+        else
+            for fi=1 to 10
+                fd = (fl-2*f2)/(fn-1)
+                f2 = sin(pi*fd/360)
+                f3 = cos(pi*fd/360)
+                f4 = sqrt(f2^4+f1^2*f3^2*(1+2*f2^2)-f1^4*f2^2*f3^2)
+                if f1>0 then
+                    f2 = (1+f1)*f2*f3*(1-(f1-f4)/(f2^2+f1^2*f3^2))
+                else
+                    f2 = (1+f1)*f2*f3*(1-(f1+f4)/(f2^2+f1^2*f3^2))
+                end if
+                f2 = 180/pi*atn(f2/sqrt(1-f2^2))
+            next fi
+        end if
+    end if
+    fm = f2+(2*fix(0.5*(fn+1)+0.1)-3)*fd
+    amove fx fy
+    begin origin
+        begin rotate fa
+            amove ffr 0
+	    for fis = 1 to 9
+		fri = ffr*(1-f1*eval(format$(fis,"dec prepend fs")))
+		fx1 = fri*cos(fis*pi*f2/1800)
+		fy1 = fri*sin(fis*pi*f2/1800)
+		aline fx1 fc*fy1
+	    next fis
+	    fri = ffr*(1-f1)
+            fx1 = fri*cos(pi*f2/180)
+            fy1 = fri*sin(pi*f2/180)
+            aline fx1 fc*fy1
+        end rotate
+        if fn>2.5 then
+            for fi = f2 to fm step 2*fd
+                begin rotate fa+fc*fi
+                    amove ffr*(1-f1) 0
+		    for fis = 1 to 9
+			fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+			fx1 = fri*cos(fis*pi*fd/3600)
+			fy1 = fri*sin(fis*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fx1 = ffr*cos(pi*fd/360)
+                    fy1 = ffr*sin(pi*fd/360)
+                    aline fx1 fc*fy1
+		    for fis = 1 to 9
+			fri = ffr*(1+f1*eval(format$(fis,"dec prepend fs")))
+			fx1 = fri*cos((10+fis)*pi*fd/3600)
+			fy1 = fri*sin((10+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+		    fri = ffr*(1+f1)
+                    fx1 = fri*cos(pi*fd/180)
+                    fy1 = fri*sin(pi*fd/180)
+                    aline fx1 fc*fy1
+		    for fis = 1 to 9
+			fri = ffr*(1+f1*eval(format$(10-fis,"dec prepend fs")))
+			fx1 = fri*cos((20+fis)*pi*fd/3600)
+			fy1 = fri*sin((20+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fx1 = ffr*cos(pi*fd/120)
+                    fy1 = ffr*sin(pi*fd/120)
+                    aline fx1 fc*fy1
+		    for fis = 1 to 9
+			fri = ffr*(1-f1*eval(format$(fis,"dec prepend fs")))
+			fx1 = fri*cos((30+fis)*pi*fd/3600)
+			fy1 = fri*sin((30+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fri = ffr*(1-f1)
+                    fx1 = fri*cos(pi*fd/90)
+                    fy1 = fri*sin(pi*fd/90)
+                    aline fx1 fc*fy1
+                end rotate
+            next fi
+        end if
+        f2 = fl-fm-fd
+        if abs(fn-2*fix(0.5*fn))<0.1 then
+            begin rotate fa+fc*(fm+fd)
+                amove ffr*(1-f1) 0
+		for fis = 1 to 9
+		    fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+                    fx1 = fri*cos(fis*pi*fd/3600)
+                    fy1 = fri*sin(fis*pi*fd/3600)
+                    aline fx1 fc*fy1
+		next fis
+                fx1 = ffr*cos(pi*fd/360)
+                fy1 = ffr*sin(pi*fd/360)
+                aline fx1 fc*fy1
+		for fis = 1 to 9
+		    fri = ffr*(1+f1*eval(format$(fis,"dec prepend fs")))
+                    fx1 = fri*cos((10+fis)*pi*fd/3600)
+                    fy1 = fri*sin((10+fis)*pi*fd/3600)
+                    aline fx1 fc*fy1
+		next fis
+                fx1 = ffr*(1+f1)*cos(pi*fd/180)
+                fy1 = ffr*(1+f1)*sin(pi*fd/180)
+                aline fx1 fc*fy1
+            end rotate
+            f2 = f2-fd
+            f1 = -f1
+        end if
+        begin rotate fa+fc*fl
+	    fri = ffr*(1-f1)
+            fx1 = fri*cos(pi*f2/180)
+            fy1 = fri*sin(pi*f2/180)
+            amove fx1 -fc*fy1
+	    for fis = 1 to 9
+		fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+		fx1 = fri*cos((10-fis)*pi*f2/1800)
+		fy1 = fri*sin((10-fis)*pi*f2/1800)
+		aline fx1 -fc*fy1
+	    next fis
+            aline ffr 0
+        end rotate
+    end origin
+    ! fr-DoubleA
+    ffr = fr-DoubleA
+    f1 = fc*PhotonA/ffr
+    f2 = sin(pi*fd/360)
+    f3 = cos(pi*fd/360)
+    f4 = sqrt(f2^4+f1^2*f3^2*(1+2*f2^2)-f1^4*f2^2*f3^2)
+    if f1>0 then
+        f2 = (1+f1)*f2*f3*(1-(f1-f4)/(f2^2+f1^2*f3^2))
+    else
+        f2 = (1+f1)*f2*f3*(1-(f1+f4)/(f2^2+f1^2*f3^2))
+    end if
+    f2 = 180/pi*atn(f2/sqrt(1-f2^2))
+    if abs(fn-2*fix(0.5*fn))>0.1 then
+        if abs(fn-1)<0.1 then
+            fd = fl
+            f2 = 0.5*fl
+        else
+            for fi=1 to 10
+                fd = (fl-2*f2)/(fn-1)
+                f2 = sin(pi*fd/360)
+                f3 = cos(pi*fd/360)
+                f4 = sqrt(f2^4+f1^2*f3^2*(1+2*f2^2)-f1^4*f2^2*f3^2)
+                if f1>0 then
+                    f2 = (1+f1)*f2*f3*(1-(f1-f4)/(f2^2+f1^2*f3^2))
+                else
+                    f2 = (1+f1)*f2*f3*(1-(f1+f4)/(f2^2+f1^2*f3^2))
+                end if
+                f2 = 180/pi*atn(f2/sqrt(1-f2^2))
+            next fi
+        end if
+    end if
+    fm = f2+(2*fix(0.5*(fn+1)+0.1)-3)*fd
+    amove fx fy
+    begin origin
+        begin rotate fa
+            amove ffr 0
+	    for fis = 1 to 9
+		fri = ffr*(1-f1*eval(format$(fis,"dec prepend fs")))
+		fx1 = fri*cos(fis*pi*f2/1800)
+		fy1 = fri*sin(fis*pi*f2/1800)
+		aline fx1 fc*fy1
+	    next fis
+	    fri = ffr*(1-f1)
+            fx1 = fri*cos(pi*f2/180)
+            fy1 = fri*sin(pi*f2/180)
+            aline fx1 fc*fy1
+        end rotate
+        if fn>2.5 then
+            for fi = f2 to fm step 2*fd
+                begin rotate fa+fc*fi
+                    amove ffr*(1-f1) 0
+		    for fis = 1 to 9
+			fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+			fx1 = fri*cos(fis*pi*fd/3600)
+			fy1 = fri*sin(fis*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fx1 = ffr*cos(pi*fd/360)
+                    fy1 = ffr*sin(pi*fd/360)
+                    aline fx1 fc*fy1
+		    for fis = 1 to 9
+			fri = ffr*(1+f1*eval(format$(fis,"dec prepend fs")))
+			fx1 = fri*cos((10+fis)*pi*fd/3600)
+			fy1 = fri*sin((10+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+		    fri = ffr*(1+f1)
+                    fx1 = fri*cos(pi*fd/180)
+                    fy1 = fri*sin(pi*fd/180)
+                    aline fx1 fc*fy1
+		    for fis = 1 to 9
+			fri = ffr*(1+f1*eval(format$(10-fis,"dec prepend fs")))
+			fx1 = fri*cos((20+fis)*pi*fd/3600)
+			fy1 = fri*sin((20+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fx1 = ffr*cos(pi*fd/120)
+                    fy1 = ffr*sin(pi*fd/120)
+                    aline fx1 fc*fy1
+		    for fis = 1 to 9
+			fri = ffr*(1-f1*eval(format$(fis,"dec prepend fs")))
+			fx1 = fri*cos((30+fis)*pi*fd/3600)
+			fy1 = fri*sin((30+fis)*pi*fd/3600)
+			aline fx1 fc*fy1
+		    next fis
+                    fri = ffr*(1-f1)
+                    fx1 = fri*cos(pi*fd/90)
+                    fy1 = fri*sin(pi*fd/90)
+                    aline fx1 fc*fy1
+                end rotate
+            next fi
+        end if
+        f2 = fl-fm-fd
+        if abs(fn-2*fix(0.5*fn))<0.1 then
+            begin rotate fa+fc*(fm+fd)
+                amove ffr*(1-f1) 0
+		for fis = 1 to 9
+		    fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+                    fx1 = fri*cos(fis*pi*fd/3600)
+                    fy1 = fri*sin(fis*pi*fd/3600)
+                    aline fx1 fc*fy1
+		next fis
+                fx1 = ffr*cos(pi*fd/360)
+                fy1 = ffr*sin(pi*fd/360)
+                aline fx1 fc*fy1
+		for fis = 1 to 9
+		    fri = ffr*(1+f1*eval(format$(fis,"dec prepend fs")))
+                    fx1 = fri*cos((10+fis)*pi*fd/3600)
+                    fy1 = fri*sin((10+fis)*pi*fd/3600)
+                    aline fx1 fc*fy1
+		next fis
+                fx1 = ffr*(1+f1)*cos(pi*fd/180)
+                fy1 = ffr*(1+f1)*sin(pi*fd/180)
+                aline fx1 fc*fy1
+            end rotate
+            f2 = f2-fd
+            f1 = -f1
+        end if
+        begin rotate fa+fc*fl
+	    fri = ffr*(1-f1)
+            fx1 = fri*cos(pi*f2/180)
+            fy1 = fri*sin(pi*f2/180)
+            amove fx1 -fc*fy1
+	    for fis = 1 to 9
+		fri = ffr*(1-f1*eval(format$(10-fis,"dec prepend fs")))
+		fx1 = fri*cos((10-fis)*pi*f2/1800)
+		fy1 = fri*sin((10-fis)*pi*f2/1800)
+		aline fx1 -fc*fy1
+	    next fis
+            aline ffr 0
+        end rotate
+    end origin
+end sub
+
+! Double photon line - circle
+sub DPhotonC x y
+    @FeynC x y
+    if fr<PhotonA+DoubleA+fe then
+        circle fr fill FillC$
+    else
+	fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	if fn<1 then
+            fn = 1
+	end if
+	PhotonN = 0
+	fd = fl/fn
+        @Photon0 fr+DoubleA
+        @Photon0 fr-DoubleA
+	amove ffx ffy
+    end if
+end sub
+
+! Double photon line - arc
+sub DPhoton2 xx yy x y
+    @Feyn2 xx yy x y
+    if fcirc>0 then
+        @DPhotonC fx fy
+    else
+        if fr<PhotonA+DoubleA+fe then
+            @DPhoton x y
+        else
+	    fn = fix(fr*fl*pi/180/PhotonL+0.5+PhotonN)
+	    if fn<1 then
+		fn = 1
+	    end if
+	    PhotonN = 0
+	    fd = fl/fn
+            @Photon0 fr+DoubleA
+            @Photon0 fr-DoubleA
+	    amove ffx ffy
+        end if
+    end if
+end sub
+
+!!!!!!!!!!!!!!
+! Gluon line !
+!!!!!!!!!!!!!!
 
 DefGluonW = 0.75
 GluonW = DefGluonW  ! Winding coefficient, should be >1/pi
@@ -1175,7 +1686,6 @@ GluonS = 1
 
 ! Gluon line from the current point to x,y
 sub Gluon x y
-    flastl$ = "Gluon"
     @Feyn x y
     if fl>0 then
         if GluonS>0 then
@@ -1197,71 +1707,35 @@ sub Gluon x y
                 for fi = 0 to fm step 2*fd
                     begin translate fi 0
                         amove 0 0
-                        aline (0.05+GluonW*(1-fs9))*fd  fs1*PhotonA
-                        aline (0.1+GluonW*(1-fs8))*fd   fs2*PhotonA
-                        aline (0.15+GluonW*(1-fs7))*fd  fs3*PhotonA
-                        aline (0.2+GluonW*(1-fs6))*fd   fs4*PhotonA
-                        aline (0.25+GluonW*(1-fs5))*fd  fs5*PhotonA
-                        aline (0.3+GluonW*(1-fs4))*fd   fs6*PhotonA
-                        aline (0.35+GluonW*(1-fs3))*fd  fs7*PhotonA
-                        aline (0.4+GluonW*(1-fs2))*fd   fs8*PhotonA
-                        aline (0.45+GluonW*(1-fs1))*fd  fs9*PhotonA
-                        aline (0.5+GluonW)*fd           PhotonA
-                        aline (0.55+GluonW*(1+fs1))*fd  fs9*PhotonA
-                        aline (0.6+GluonW*(1+fs2))*fd   fs8*PhotonA
-                        aline (0.65+GluonW*(1+fs3))*fd  fs7*PhotonA
-                        aline (0.7+GluonW*(1+fs4))*fd   fs6*PhotonA
-                        aline (0.75+GluonW*(1+fs5))*fd  fs5*PhotonA
-                        aline (0.8+GluonW*(1+fs6))*fd   fs4*PhotonA
-                        aline (0.85+GluonW*(1+fs7))*fd  fs3*PhotonA
-                        aline (0.9+GluonW*(1+fs8))*fd   fs2*PhotonA
-                        aline (0.95+GluonW*(1+fs9))*fd  fs1*PhotonA
-                        aline (1+2*GluonW)*fd           0
-                        aline (1.05+GluonW*(1+fs9))*fd -fs1*PhotonA
-                        aline (1.1+GluonW*(1+fs8))*fd  -fs2*PhotonA
-                        aline (1.15+GluonW*(1+fs7))*fd -fs3*PhotonA
-                        aline (1.2+GluonW*(1+fs6))*fd  -fs4*PhotonA
-                        aline (1.25+GluonW*(1+fs5))*fd -fs5*PhotonA
-                        aline (1.3+GluonW*(1+fs4))*fd  -fs6*PhotonA
-                        aline (1.35+GluonW*(1+fs3))*fd -fs7*PhotonA
-                        aline (1.4+GluonW*(1+fs2))*fd  -fs8*PhotonA
-                        aline (1.45+GluonW*(1+fs1))*fd -fs9*PhotonA
-                        aline (1.5+GluonW)*fd          -PhotonA
-                        aline (1.55+GluonW*(1-fs1))*fd -fs9*PhotonA
-                        aline (1.6+GluonW*(1-fs2))*fd  -fs8*PhotonA
-                        aline (1.65+GluonW*(1-fs3))*fd -fs7*PhotonA
-                        aline (1.7+GluonW*(1-fs4))*fd  -fs6*PhotonA
-                        aline (1.75+GluonW*(1-fs5))*fd -fs5*PhotonA
-                        aline (1.8+GluonW*(1-fs6))*fd  -fs4*PhotonA
-                        aline (1.85+GluonW*(1-fs7))*fd -fs3*PhotonA
-                        aline (1.9+GluonW*(1-fs8))*fd  -fs2*PhotonA
-                        aline (1.95+GluonW*(1-fs9))*fd -fs1*PhotonA
-                        aline 2*fd                      0
+			for fis = 1 to 9
+			    aline (0.05*fis+GluonW*(1-eval(format$(10-fis,"dec prepend fs"))))*fd PhotonA*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline (0.5+GluonW)*fd PhotonA
+			for fis = 1 to 9
+			    aline (0.5+0.05*fis+GluonW*(1+eval(format$(fis,"dec prepend fs"))))*fd PhotonA*eval(format$(10-fis,"dec prepend fs"))
+			next fis
+                        aline (1+2*GluonW)*fd 0
+			for fis = 1 to 9
+			    aline (1+0.05*fis+GluonW*(1+eval(format$(10-fis,"dec prepend fs"))))*fd -PhotonA*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline (1.5+GluonW)*fd -PhotonA
+			for fis = 1 to 9
+			    aline (1.5+0.05*fis+GluonW*(1-eval(format$(fis,"dec prepend fs"))))*fd -PhotonA*eval(format$(10-fis,"dec prepend fs"))
+			next fis
+                        aline 2*fd 0
                     end translate
                 next fi
                 if GluonS>0 then
                     begin translate 2*fn*fd 0
                         amove 0 0
-                        aline (0.05+GluonW*(1-fs9))*fd  fs1*PhotonA
-                        aline (0.1+GluonW*(1-fs8))*fd   fs2*PhotonA
-                        aline (0.15+GluonW*(1-fs7))*fd  fs3*PhotonA
-                        aline (0.2+GluonW*(1-fs6))*fd   fs4*PhotonA
-                        aline (0.25+GluonW*(1-fs5))*fd  fs5*PhotonA
-                        aline (0.3+GluonW*(1-fs4))*fd   fs6*PhotonA
-                        aline (0.35+GluonW*(1-fs3))*fd  fs7*PhotonA
-                        aline (0.4+GluonW*(1-fs2))*fd   fs8*PhotonA
-                        aline (0.45+GluonW*(1-fs1))*fd  fs9*PhotonA
-                        aline (0.5+GluonW)*fd           PhotonA
-                        aline (0.55+GluonW*(1+fs1))*fd  fs9*PhotonA
-                        aline (0.6+GluonW*(1+fs2))*fd   fs8*PhotonA
-                        aline (0.65+GluonW*(1+fs3))*fd  fs7*PhotonA
-                        aline (0.7+GluonW*(1+fs4))*fd   fs6*PhotonA
-                        aline (0.75+GluonW*(1+fs5))*fd  fs5*PhotonA
-                        aline (0.8+GluonW*(1+fs6))*fd   fs4*PhotonA
-                        aline (0.85+GluonW*(1+fs7))*fd  fs3*PhotonA
-                        aline (0.9+GluonW*(1+fs8))*fd   fs2*PhotonA
-                        aline (0.95+GluonW*(1+fs9))*fd  fs1*PhotonA
-                        aline (1+2*GluonW)*fd           0
+			for fis = 1 to 9
+			    aline (0.05*fis+GluonW*(1-eval(format$(10-fis,"dec prepend fs"))))*fd PhotonA*eval(format$(fis,"dec prepend fs"))
+			next fis
+                        aline (0.5+GluonW)*fd PhotonA
+			for fis = 1 to 9
+			    aline (0.5+0.05*fis+GluonW*(1+eval(format$(fis,"dec prepend fs"))))*fd PhotonA*eval(format$(10-fis,"dec prepend fs"))
+			next fis
+                        aline (1+2*GluonW)*fd 0
                     end translate
                 end if
             end rotate
@@ -1291,123 +1765,35 @@ sub Gluon0
         for fi = 0 to fm step 2*fd
             begin rotate fa+fc*fi
                 amove fr 0
-                f1 = fr+fg*fs1
-                f2 = (0.05+GluonW*(1-fs9))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs2
-                f2 = (0.1+GluonW*(1-fs8))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs3
-                f2 = (0.15+GluonW*(1-fs7))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs4
-                f2 = (0.2+GluonW*(1-fs6))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs5
-                f2 = (0.25+GluonW*(1-fs5))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs6
-                f2 = (0.3+GluonW*(1-fs4))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs7
-                f2 = (0.35+GluonW*(1-fs3))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs8
-                f2 = (0.4+GluonW*(1-fs2))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs9
-                f2 = (0.45+GluonW*(1-fs1))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
+		for fis = 1 to 9
+                    f1 = fr+fg*eval(format$(fis,"dec prepend fs"))
+                    f2 = (0.05*fis+GluonW*(1-eval(format$(10-fis,"dec prepend fs"))))*fd/180*pi
+                    aline f1*cos(f2) fc*f1*sin(f2)
+		next fis
                 f1 = fr+fg
                 f2 = (0.5+GluonW)*fd/180*pi
                 aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs9
-                f2 = (0.55+GluonW*(1+fs1))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs8
-                f2 = (0.6+GluonW*(1+fs2))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs7
-                f2 = (0.65+GluonW*(1+fs3))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs6
-                f2 = (0.7+GluonW*(1+fs4))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs5
-                f2 = (0.75+GluonW*(1+fs5))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs4
-                f2 = (0.8+GluonW*(1+fs6))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs3
-                f2 = (0.85+GluonW*(1+fs7))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs2
-                f2 = (0.9+GluonW*(1+fs8))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs1
-                f2 = (0.95+GluonW*(1+fs9))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
+		for fis = 1 to 9
+                    f1 = fr+fg*eval(format$(10-fis,"dec prepend fs"))
+                    f2 = (0.5+0.05*fis+GluonW*(1+eval(format$(fis,"dec prepend fs"))))*fd/180*pi
+                    aline f1*cos(f2) fc*f1*sin(f2)
+		next fis
                 f1 = fr
                 f2 = (1+2*GluonW)*fd/180*pi
                 aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs1
-                f2 = (1.05+GluonW*(1+fs9))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs2
-                f2 = (1.1+GluonW*(1+fs8))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs3
-                f2 = (1.15+GluonW*(1+fs7))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs4
-                f2 = (1.2+GluonW*(1+fs6))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs5
-                f2 = (1.25+GluonW*(1+fs5))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs6
-                f2 = (1.3+GluonW*(1+fs4))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs7
-                f2 = (1.35+GluonW*(1+fs3))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs8
-                f2 = (1.4+GluonW*(1+fs2))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs9
-                f2 = (1.45+GluonW*(1+fs1))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
+		for fis = 1 to 9
+                    f1 = fr-fg*eval(format$(fis,"dec prepend fs"))
+                    f2 = (1+0.05*fis+GluonW*(1+eval(format$(10-fis,"dec prepend fs"))))*fd/180*pi
+                    aline f1*cos(f2) fc*f1*sin(f2)
+		next fis
                 f1 = fr-fg
                 f2 = (1.5+GluonW)*fd/180*pi
                 aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs9
-                f2 = (1.55+GluonW*(1-fs1))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs8
-                f2 = (1.6+GluonW*(1-fs2))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs7
-                f2 = (1.65+GluonW*(1-fs3))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs6
-                f2 = (1.7+GluonW*(1-fs4))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs5
-                f2 = (1.75+GluonW*(1-fs5))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs4
-                f2 = (1.8+GluonW*(1-fs6))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs3
-                f2 = (1.85+GluonW*(1-fs7))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs2
-                f2 = (1.9+GluonW*(1-fs8))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr-fg*fs1
-                f2 = (1.95+GluonW*(1-fs9))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
+		for fis = 1 to 9
+                    f1 = fr-fg*eval(format$(10-fis,"dec prepend fs"))
+                    f2 = (1.5+0.05*fis+GluonW*(1-eval(format$(fis,"dec prepend fs"))))*fd/180*pi
+                    aline f1*cos(f2) fc*f1*sin(f2)
+		next fis
                 f1 = fr
                 f2 = 2*fd/180*pi
                 aline f1*cos(f2) fc*f1*sin(f2)
@@ -1416,63 +1802,19 @@ sub Gluon0
         if GluonS>0 then
             begin rotate fa+2*fc*fn*fd
                 amove fr 0
-                f1 = fr+fg*fs1
-                f2 = (0.05+GluonW*(1-fs9))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs2
-                f2 = (0.1+GluonW*(1-fs8))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs3
-                f2 = (0.15+GluonW*(1-fs7))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs4
-                f2 = (0.2+GluonW*(1-fs6))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs5
-                f2 = (0.25+GluonW*(1-fs5))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs6
-                f2 = (0.3+GluonW*(1-fs4))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs7
-                f2 = (0.35+GluonW*(1-fs3))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs8
-                f2 = (0.4+GluonW*(1-fs2))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs9
-                f2 = (0.45+GluonW*(1-fs1))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
+		for fis = 1 to 9
+                    f1 = fr+fg*eval(format$(fis,"dec prepend fs"))
+                    f2 = (0.05*fis+GluonW*(1-eval(format$(10-fis,"dec prepend fs"))))*fd/180*pi
+                    aline f1*cos(f2) fc*f1*sin(f2)
+		next fis
                 f1 = fr+fg
                 f2 = (0.5+GluonW)*fd/180*pi
                 aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs9
-                f2 = (0.55+GluonW*(1+fs1))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs8
-                f2 = (0.6+GluonW*(1+fs2))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs7
-                f2 = (0.65+GluonW*(1+fs3))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs6
-                f2 = (0.7+GluonW*(1+fs4))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs5
-                f2 = (0.75+GluonW*(1+fs5))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs4
-                f2 = (0.8+GluonW*(1+fs6))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs3
-                f2 = (0.85+GluonW*(1+fs7))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs2
-                f2 = (0.9+GluonW*(1+fs8))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
-                f1 = fr+fg*fs1
-                f2 = (0.95+GluonW*(1+fs9))*fd/180*pi
-                aline f1*cos(f2) fc*f1*sin(f2)
+		for fis = 1 to 9
+                    f1 = fr+fg*eval(format$(10-fis,"dec prepend fs"))
+                    f2 = (0.5+0.05*fis+GluonW*(1+eval(format$(fis,"dec prepend fs"))))*fd/180*pi
+                    aline f1*cos(f2) fc*f1*sin(f2)
+		next fis
                 f1 = fr
                 f2 = (1+2*GluonW)*fd/180*pi
                 aline f1*cos(f2) fc*f1*sin(f2)
@@ -1484,7 +1826,6 @@ end sub
 
 ! Gluon line  - circle with the center x,y
 sub GluonC x y
-    flastl$ = "GluonC"
     @FeynC x y
     if fr<PhotonA+fe then
         circle fr fill FillC$
@@ -1495,7 +1836,6 @@ end sub
 
 ! Gluon line from the current point via xx,yy to x,y
 sub Gluon2 xx yy x y
-    flastl$ = "Gluon2"
     @Feyn2 xx yy x y
     if fcirc>0 then
         @GluonC fx fy
@@ -1508,136 +1848,522 @@ sub Gluon2 xx yy x y
     end if
 end sub
 
+!!!!!!!!!!!!!!!!!!
+! Combined lines !
+!!!!!!!!!!!!!!!!!!
+
+sub FZigzag x y
+    @Zigzag x y
+    amove fx fy
+    aline x y
+end sub
+
+sub FZigzag2 xx yy x y
+    @Zigzag2 xx yy x y
+    amove fx fy
+    begin origin
+        begin rotate fa
+            if fc>0 then
+                arc fr 0 fl
+            else
+                arc fr -fl 0
+            end if
+        end rotate
+    end origin
+    amove x y
+end sub
+
+sub FZigzagC x y
+    @ZigzagC x y
+    amove fx fy
+    circle fr
+    amove fsx fsy
+end sub
+
+sub FPhoton x y
+    @Photon x y
+    amove fx fy
+    aline x y
+end sub
+
+sub FPhoton2 xx yy x y
+    @Photon2 xx yy x y
+    amove fsx fsy
+    amove fx fy
+    begin origin
+        begin rotate fa
+            if fc>0 then
+                arc fr 0 fl
+            else
+                arc fr -fl 0
+            end if
+        end rotate
+    end origin
+    amove x y
+end sub
+
+sub FPhotonC x y
+    @Photonc x y
+    amove fx fy
+    circle fr
+    amove fsx fsy
+end sub
+
+sub FGluon x y
+    @Gluon x y
+    amove fx fy
+    aline x y
+end sub
+
+sub FGluon2 xx yy x y
+    @Gluon2 xx yy x y
+    amove fsx fsy
+    amove fx fy
+    begin origin
+        begin rotate fa
+            if fc>0 then
+                arc fr 0 fl
+            else
+                arc fr -fl 0
+            end if
+        end rotate
+    end origin
+    amove x y
+end sub
+
+sub FGluonC x y
+    @GluonC x y
+    amove fx fy
+    circle fr
+    amove fsx fsy
+end sub
+
+!!!!!!!!!!!!!!!!
+! Pattern line !
+!!!!!!!!!!!!!!!!
+
+DefPatternL = 0.5
+PatternL = DefPatternL ! Period length
+PatternB = 0
+PatternE = 0
+PatternN = 0
+DotsPatternB = 1 ! > 0: if a dot is present at the beginning of the line, draw it
+DotsPatternE = 1 ! > 0: if a dot is present at the end of the line, draw it
+DashPattern = 0
+DotsPattern = 0
+
+sub Pattern1 ffl
+    fd=ffl/(fn-PatternB+PatternE+1)
+    f1 = (1-PatternB)*fd
+    fm = (fn+1-PatternB)*fd
+    fpb = fd*PatternB
+    fpe = fd*PatternE
+    if DashPattern>0 then
+	! left part
+	begin translate -fpb 0
+	    fpa = 0
+	    fpc = 1
+	    for fp = 1 to DashPattern
+		fpi = fd*eval(format$(fp,"dec prepend DashPattern"))
+		if fpc>0 then
+		    if fpa>=fpb then
+			if fpi-fpa>fe then
+			    amove fpa 0
+			    aline fpi 0
+			end if
+		    else
+			if fpi>=fpb then
+			    if fpi-fpb>fe then
+				amove fpb 0
+				aline fpi 0
+			    end if
+			end if
+		    end if
+		end if
+		fpa = fpi
+		fpc = -fpc
+	    next fp
+	end translate
+	! right part
+	begin translate fm 0
+	    fpa = 0
+	    fpc = 1
+	    for fp = 1 to DashPattern
+		fpi = fd*eval(format$(fp,"dec prepend DashPattern"))
+		if fpc>0 then
+		    if fpe>=fpi then
+			if fpi-fpa>fe then
+			    amove fpa 0
+			    aline fpi 0
+			end if
+		    else
+			if fpe>=fpa then
+			    if fpe-fpa>fe then
+				amove fpa 0
+				aline fpe 0
+			    end if
+			end if
+		    end if
+		end if
+		fpa = fpi
+		fpc = -fpc
+	    next fp
+	end translate
+	! central part
+        if fn>0 then
+	    for fi = f1 to fm-0.5*fd step fd
+                begin translate fi 0
+		    fpa = 0
+		    fpc = 1
+		    for fp = 1 to DashPattern
+			fpi = fd*eval(format$(fp,"dec prepend DashPattern"))
+			if fpc>0 then
+			    amove fpa 0
+			    aline fpi 0
+			end if
+			fpa = fpi
+			fpc = -fpc
+		    next fp
+                end translate
+	    next fi
+        end if
+    end if
+    if DotsPattern>0 then
+	! left part
+	begin translate -fpb 0
+	    for fp = 1 to DotsPattern
+		fpi = fd*eval(format$(fp,"dec prepend DotsPattern"))
+		amove fpi 0
+		if abs(fpi-fpb)<fe then
+		    if DotsPatternB>0 then
+			circle DotR fill FillC$
+		    end if
+		else
+		    if fpi>=fpb then
+			circle DotR fill FillC$
+		    end if
+		end if
+	    next fp
+	end translate
+	! right part
+	begin translate fm 0
+	    for fp = 1 to DotsPattern
+		fpi = fd*eval(format$(fp,"dec prepend DotsPattern"))
+		amove fpi 0
+		if abs(fpi-fpe)<fe then
+		    if DotsPatternE>0 then
+			circle DotR fill FillC$
+		    end if
+		else
+		    if fpi<=fpe then
+			circle DotR fill FillC$
+		    end if
+		end if
+	    next fp
+	    if fpe<fe then
+		fpi = fd*eval(format$(1,"dec prepend DotsPattern"))
+		if fpi<fe then
+		    if DotsPatternE>0 then
+			amove fd 0
+			circle DotR fill FillC$
+		    end if
+		end if
+	    end if
+	end translate
+	! central part
+        if fn>0 then
+	    for fi = f1 to fm-0.5*fd step fd
+                begin translate fi 0
+		    for fp = 1 to DotsPattern
+			fpi = fd*eval(format$(fp,"dec prepend DotsPattern"))
+			amove fpi 0
+			circle DotR fill FillC$
+		    next fp
+                end translate
+	    next fi
+        end if
+    end if
+end sub
+
+! Pattern line
+sub Pattern x y
+    @Feyn x y
+    if fl>PatternL then
+	fn = fix(fl/PatternL+PatternB-PatternE-0.5)+PatternN
+	PatternN = 0
+	begin origin
+            begin rotate fa
+		@Pattern1 fl
+            end rotate
+	end origin
+        amove ffx ffy
+    else
+        aline ffx ffy
+    end if
+end sub
+
+sub Pattern0 ffr ffl ffa
+    amove fx fy
+    begin origin
+	fd = ffl/(fn-PatternB+PatternE+1)
+	f1 = (1-PatternB)*fd
+	fm = (fn+1-PatternB)*fd
+	fpb = fd*PatternB
+	fpe = fd*PatternE
+	if DashPattern>0 then
+	    ! left part
+	    begin rotate ffa-fc*fpb
+		fpa = 0
+		fpc = 1
+		for fp = 1 to DashPattern
+		    fpi = fd*eval(format$(fp,"dec prepend DashPattern"))
+		    if fpc>0 then
+			if fpa>=fpb then
+			    if abs(fpi-fpa)>fe then
+				if fc>0 then
+				    arc ffr fc*fpa fc*fpi
+				else
+				    arc ffr fc*fpi fc*fpa
+				end if
+			    end if
+			else
+			    if fpi>=fpb then
+				if abs(fpi-fpb)>fe then
+				    if fc>0 then
+					arc ffr fc*fpb fc*fpi
+				    else
+					arc ffr fc*fpi fc*fpb
+				    end if
+				end if
+			    end if
+			end if
+		    end if
+		    fpa = fpi
+		    fpc = -fpc
+		next fp
+	    end rotate
+	    ! right part
+	    begin rotate ffa+fc*fm
+		fpa = 0
+		fpc = 1
+		for fp = 1 to DashPattern
+		    fpi = fd*eval(format$(fp,"dec prepend DashPattern"))
+		    if fpc>0 then
+			if fpe>=fpi then
+			    if abs(fpi-fpa)>fe then
+				if fc>0 then
+				    arc ffr fc*fpa fc*fpi
+				else
+				    arc ffr fc*fpi fc*fpa
+				end if
+			    end if
+			else
+			    if fpe>=fpa then
+				if abs(fpe-fpa)>fe then
+				    if fc>0 then
+					arc ffr fc*fpa fc*fpe
+				    else
+					arc ffr fc*fpe fc*fpa
+				    end if
+				end if
+			    end if
+			end if
+		    end if
+		    fpa = fpi
+		    fpc = -fpc
+		next fp
+	    end rotate
+	    ! central part
+            if fn>0 then
+		for fi = f1 to fm-0.5*fd step fd
+                    begin rotate ffa+fc*fi
+			fpa = 0
+			fpc = 1
+			for fp = 1 to DashPattern
+			    fpi = fd*eval(format$(fp,"dec prepend DashPattern"))
+			    if fpc>0 then
+				if fc>0 then
+				    arc ffr fc*fpa fc*fpi
+				else
+				    arc ffr fc*fpi fc*fpa
+				end if
+			    end if
+			    fpa = fpi
+			    fpc = -fpc
+			next fp
+                    end rotate
+		next fi
+	    end if
+	end if
+	if DotsPattern>0 then
+	    ! left part
+	    begin rotate ffa-fc*fpb
+		for fp = 1 to DotsPattern
+		    fpi = fd*eval(format$(fp,"dec prepend DotsPattern"))
+		    begin rotate fc*fpi
+			amove ffr 0
+			if abs(fpi-fpb)<fe then
+			    if DotsPatternB>0 then
+				circle DotR fill FillC$
+			    end if
+			else
+			    if fpi>=fpb then
+				circle DotR fill FillC$
+			    end if
+			end if
+		    end rotate
+		next fp
+	    end rotate
+	    ! right part
+	    begin rotate ffa+fc*fm
+		for fp = 1 to DotsPattern
+		    fpi = fd*eval(format$(fp,"dec prepend DotsPattern"))
+		    begin rotate fc*fpi
+			amove ffr 0
+			if abs(fpi-fpe)<fe then
+			    if DotsPatternE>0 then
+				circle DotR fill FillC$
+			    end if
+			else
+			    if fpi<=fpe then
+				circle DotR fill FillC$
+			    end if
+			end if
+		    end rotate
+		next fp
+		if fpe<fe then
+		    fpi = fd*eval(format$(1,"dec prepend DotsPattern"))
+		    if fpi<fe then
+			if DotsPatternE>0 then
+			    begin rotate fc*fb
+				amove ffr 0
+				circle DotR fill FillC$
+			    end rotate
+			end if
+		    end if
+		end if
+	    end rotate
+	    ! central part
+	    for fi = f1 to fm-0.5*fd step fd
+		for fp = 1 to DotsPattern
+		    fpi = fd*eval(format$(fp,"dec prepend DotsPattern"))
+		    begin rotate ffa+fc*(fi+fpi)
+			amove ffr 0
+			circle DotR fill FillC$
+		    end rotate
+		next fp
+	    next fi
+	end if
+    end origin
+    amove ffx ffy
+end sub
+
+! Pattern line - circle
+sub PatternC x y
+    @FeynC x y
+    if fr<DotR then
+        circle DotR fill FillC$
+    else
+	fn = fix(pi*fr*fl/(180*PatternL)+PatternB-PatternE-0.5)+PatternN
+	PatternN = 0
+        @Pattern0 fr fl fa
+    end if
+end sub
+
+! Pattern line - arc
+sub Pattern2 xx yy x y
+    @Feyn2 xx yy x y
+    if fcirc>0 then
+        @PatternC fx fy
+    else
+        if fr<0 then
+            @Pattern x y
+        else
+	    fn = fix(pi*fr*fl/(180*PatternL)+PatternB-PatternE-0.5)+PatternN
+	    PatternN = 0
+            @Pattern0 fr fl fa
+        end if
+    end if
+end sub
+
+! Double pattern line
+sub DPattern x y
+    @Feyn x y
+    DoubleB = DoubleB*DoubleA
+    DoubleE = DoubleE*DoubleA
+    begin origin
+        begin rotate fa
+	    if fl>PatternL then
+		fn = fix(fl/PatternL+PatternB-PatternE-0.5)+PatternN
+		PatternN = 0
+		begin translate DoubleB DoubleA
+		    @Pattern1 fl-DoubleB+DoubleE
+		end translate
+		begin translate -DoubleB -DoubleA
+		    @Pattern1 fl+DoubleB-DoubleE
+		end translate
+	    else
+                amove DoubleB     DoubleA
+                aline fl+DoubleE  DoubleA
+                amove -DoubleB   -DoubleA
+                aline fl-DoubleE -DoubleA
+	    end if
+	end rotate
+    end origin
+    DoubleB = 0
+    DoubleE = 0
+    amove ffx ffy
+end sub
+
+! Double pattern line - circle
+sub DPatternC x y
+    @FeynC x y
+    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+    DoubleE = DoubleE*DoubleA*180/(pi*fr)
+    if fr<DotR then
+        circle DotR fill FillC$
+    else
+	fn = fix(pi*fr*fl/(180*PatternL)+PatternB-PatternE-0.5)+PatternN
+	PatternN = 0
+	@Pattern0 fr-fc*DoubleA fl-DoubleB+DoubleE fa+fc*DoubleB
+	@Pattern0 fr+fc*DoubleA fl+DoubleB-DoubleE fa-fc*DoubleB
+    end if
+    DoubleB = 0
+    DoubleE = 0
+end sub
+
+! Double pattern line - arc
+sub DPattern2 xx yy x y
+    @Feyn2 xx yy x y
+    DoubleB = DoubleB*DoubleA*180/(pi*fr)
+    DoubleE = DoubleE*DoubleA*180/(pi*fr)
+    if fcirc>0 then
+	@DPatternC fx fy
+    else
+	if fr<0 then
+	    @DPattern x y
+	else
+	    fn = fix(pi*fr*fl/(180*PatternL)+PatternB-PatternE-0.5)+PatternN
+	    PatternN = 0
+	    @Pattern0 fr-fc*DoubleA fl-DoubleB+DoubleE fa+fc*DoubleB
+	    @Pattern0 fr+fc*DoubleA fl+DoubleB-DoubleE fa-fc*DoubleB
+	end if
+    end if
+    DoubleB = 0
+    DoubleE = 0
+end sub
+
+!!!!!!!!!!
+! Arrows !
+!!!!!!!!!!
+
 DefArrowL = 0.2
 DefArrowA = 0.075
 ArrowL = DefArrowL ! length
 ArrowA = DefArrowA ! amplitude
-ArrowD = 0         ! displacement
 
 ! Arrow on the last line, fraction f from the beginning
 sub Arrow f
-    if fl>0 then
-        gsave
-        amove fx fy
-        begin origin
-            if fr>0 then
-                f1 = fa+fc*(f*fl+90)
-                fx1 = 0
-                fy1 = ArrowD-fc*fr
-            else
-                f1 = fa
-                fx1 = f*fl
-                fy1 = ArrowD
-            end if
-            begin rotate f1
-                amove fx1 fy1
-                begin origin
-                    aline -ArrowL ArrowA
-                    amove 0 0
-                    aline -ArrowL -ArrowA
-                end origin
-            end rotate
-        end origin
-        grestore
-    end if
-end sub
-
-DefShadowL = 0.1
-DefShadowA = 0.05
-ShadowL = DefShadowL  ! length
-ShadowA = DefShadowA  ! amplitude
-ShadowC$ = "white"
-
-! Redraw the last line
-sub Shadow0
-    if flastl$="Fermion" then
-        amove fx fy
-        @Fermion ffx ffy
-    end if
-    if flastl$="Fermion2" then
-        amove fsx fsy
-        @Fermion2 fxx fyy ffx ffy
-    end if
-    if flastl$="FermionC" then
-        amove fsx fsy
-        @FermionC fx fy
-    end if
-    if flastl$="Double" then
-        amove fx fy
-        @Double ffx ffy
-    end if
-    if flastl$="Double2" then
-        amove fsx fsy
-        @Double2 fxx fyy ffx ffy
-    end if
-    if flastl$="DoubleC" then
-        amove fsx fsy
-        @DoubleC fx fy
-    end if
-    if flastl$="Dash" then
-        amove fx fy
-        @Dash ffx ffy
-    end if
-    if flastl$="Dash2" then
-        amove fsx fsy
-        @Dash2 fxx fyy ffx ffy
-    end if
-    if flastl$="DashC" then
-        amove fsx fsy
-        @DashC fx fy
-    end if
-    if flastl$="Dots" then
-        amove fx fy
-        @Dots ffx ffy
-    end if
-    if flastl$="Dots2" then
-        amove fsx fsy
-        @Dots2 fxx fyy ffx ffy
-    end if
-    if flastl$="DotsC" then
-        amove fsx fsy
-        @DotsC fx fy
-    end if
-    if flastl$="Zigzag" then
-        amove fx fy
-        @Zigzag ffx ffy
-    end if
-    if flastl$="Zigzag2" then
-        amove fsx fsy
-        @Zigzag2 fxx fyy ffx ffy
-    end if
-    if flastl$="ZigzagC" then
-        amove fsx fsy
-        @ZigzagC fx fy
-    end if
-    if flastl$="Photon" then
-        amove fx fy
-        @Photon ffx ffy
-    end if
-    if flastl$="Photon2" then
-        amove fsx fsy
-        @Photon2 fxx fyy ffx ffy
-    end if
-    if flastl$="PhotonC" then
-        amove fsx fsy
-        @PhotonC fx fy
-    end if
-    if flastl$="Gluon" then
-        amove fx fy
-        @Gluon ffx ffy
-    end if
-    if flastl$="Gluon2" then
-        amove fsx fsy
-        @Gluon2 fxx fyy ffx ffy
-    end if
-    if flastl$="GluonC" then
-        amove fsx fsy
-        @GluonC fx fy
-    end if
-end sub
-
-! Shadows lines below the last line, fraction f from the beginning
-sub Shadow f
     if fl>0 then
         gsave
         amove fx fy
@@ -1654,14 +2380,38 @@ sub Shadow f
             begin rotate f1
                 amove fx1 fy1
                 begin origin
-                    amove -ShadowL -ShadowA
-                    box 2*ShadowL 2*ShadowA fill ShadowC$ nobox
+                    aline -ArrowL ArrowA
+                    amove 0 0
+                    aline -ArrowL -ArrowA
                 end origin
             end rotate
         end origin
         grestore
     end if
-    @Shadow0
+end sub
+
+! Dot on the last line, fraction f from the beginning
+sub LDot f
+    if fl>0 then
+        gsave
+        amove fx fy
+        begin origin
+            if fr>0 then
+                f1 = fa+fc*(f*fl+90)
+                fx1 = 0
+                fy1 = -fc*fr
+            else
+                f1 = fa
+                fx1 = f*fl
+                fy1 = 0
+            end if
+            begin rotate f1
+                amove fx1 fy1
+		circle DotR fill FillC$
+            end rotate
+        end origin
+        grestore
+    end if
 end sub
 
 DefMomL = 0.35
@@ -1776,13 +2526,13 @@ sub DMom2 f
         else
             f0 = 360/pi*MomL/f2      ! angular length
             f1 = fa+fc*(f*fl+0.5*f0) ! slope center -> end of the arrow
-            f3 = sqr(ArrowA*(f2-DoubleA))-sqr(ArrowL)*DoubleA*(2*f2-DoubleA)
+            f3 = (ArrowA*(f2-DoubleA))^2-ArrowL^2*DoubleA*(2*f2-DoubleA)
             if f3<0 then
                 @DMom f
             else
-                f4 = sqr(ArrowA*(f2+DoubleA))+sqr(ArrowL)*DoubleA*(2*f2+DoubleA)
-                f3 = 180/pi*asin(ArrowL*(f2*ArrowA-sqrt(f3))/(sqr(ArrowL)+sqr(ArrowA))/(f2-DoubleA))
-                f4 = 180/pi*asin(ArrowL*(sqrt(f4)-f2*ArrowA)/(sqr(ArrowL)+sqr(ArrowA))/(f2+DoubleA))
+                f4 = (ArrowA*(f2+DoubleA))^2+ArrowL^2*DoubleA*(2*f2+DoubleA)
+                f3 = 180/pi*asin(ArrowL*(f2*ArrowA-sqrt(f3))/(ArrowL^2+ArrowA^2)/(f2-DoubleA))
+                f4 = 180/pi*asin(ArrowL*(sqrt(f4)-f2*ArrowA)/(ArrowL^2+ArrowA^2)/(f2+DoubleA))
                 gsave
                 amove fx fy
                 begin origin
@@ -1806,29 +2556,4 @@ sub DMom2 f
             end if
         end if
     end if
-end sub
-
-! Shadows lines below the last line, fraction f from the beginning
-sub Shadow2 f
-    if fr<ShadowA+fe then
-        @Shadow f
-    else
-        f1 = fa+fc*f*fl
-        f2 = ShadowL/fr
-        fs = sin(f2)
-        fc = cos(f2)
-        f2=180/pi*f2
-        gsave
-        amove fx fy
-        begin origin
-            begin rotate f1
-                begin path fill ShadowC$
-                    narc fr+ShadowA f2 -f2
-                    arc fr-ShadowA -f2 f2
-                end path
-            end rotate
-        end origin
-        grestore
-    end if
-    @Shadow0
 end sub
