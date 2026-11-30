@@ -1,0 +1,23 @@
+#!/bin/sh
+
+echo "Regenerating GLE Library Makefiles and global include file..."
+
+if command -v python3 >/dev/null 2>&1; then
+    PYTHON=python3
+elif command -v python >/dev/null 2>&1; then
+    PYTHON=python
+else
+    echo "ERROR: Python was not found."
+    exit 1
+fi
+
+cd scripts ; "$PYTHON" gen_makefile.py || exit 1
+"$PYTHON" gen_include.py || exit 1
+cd ..
+git add include/gle-library.gle
+
+# Stage all generated Makefiles, including additions and modifications
+find src -type f -name Makefile -exec git add -- {} \;
+
+echo "Generated files updated."
+exit 0
