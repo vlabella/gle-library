@@ -7,11 +7,12 @@ size wid hei
 
 include "feyn.gle"
 
+Gap=0.5
 @Fermion wid hei
 amove wid 0
 ShadowA = .15
 @Gluon 0 hei
-@Shadow .5
+!@Shadow .5
 amove .25*wid .75*hei
 @Gluon2 .25*wid .25*hei .75*wid .25*hei
-@Shadow .5
+!@Shadow .5

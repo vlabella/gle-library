@@ -3,7 +3,7 @@
 !  and fits it with a straight line
 !
 size 10 10/1.6
-set font texcmss
+set font ss
 set hei 0.3
 amove 0 0
 
