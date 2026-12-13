@@ -110,7 +110,7 @@ jobs:
           # export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
           export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
 
-          cd src
+          cd gle-library/src
           make
 
       - name: Package Complete Library
@@ -130,9 +130,10 @@ jobs:
         run: |
           set -euo pipefail
 
+          cd gle-library
           {
             echo "LIBRARY_PACKAGES<<EOF"
-            find "$PWD/gle-library" -maxdepth 1 -type f \
+            find "$PWD" -maxdepth 1 -type f \
               \( -name "gle-library-${VERSION}.*" \
               -o -name "gle-library-src-${VERSION}.*" \) \
               | sort
