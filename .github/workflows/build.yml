@@ -81,10 +81,15 @@ jobs:
 
           echo "VERSION=$GLE_VERSION" >> "$GITHUB_ENV"
 
+      - name: Checkout GLE library
+          uses: actions/checkout@v7
+          with:
+            path: gle-library
+
       - name: Generate Makefile and Global Include
         working-directory: ${{github.workspace}}
         run: |
-          cd gle/gle-library/scripts
+          cd gle-library/scripts
           python3 gen_makefile.py ; python3 gen_include.py
 
       - name: Package Library Source
@@ -92,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          cd gle/gle-library
+          cd gle-library
 
           BASENAME="gle-library-src-${VERSION}"
 
@@ -110,7 +115,7 @@ jobs:
           # export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
           export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
 
-          cd gle/gle-library/src
+          cd gle-library/src
           make
 
       - name: Package Complete Library
@@ -118,7 +123,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          cd gle/gle-library
+          cd gle-library
           BASENAME="gle-library-${VERSION}"
 
           zip -r "${BASENAME}.zip" src include scripts
@@ -130,7 +135,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          cd gle/gle-library
+          cd gle-library
           {
             echo "LIBRARY_PACKAGES<<EOF"
             find "$PWD" -maxdepth 1 -type f \
