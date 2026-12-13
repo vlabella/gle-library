@@ -28,6 +28,7 @@ permissions:
 env:
   STAGING_DIR: stage
   PACKAGES_DIR: packages
+  LIBRARY_PACKAGES: ""
 
 jobs:
   build:
@@ -83,14 +84,21 @@ jobs:
       - name: Generate Makefile and Global Include
         working-directory: ${{github.workspace}}
         run: |
-          cd scripts ; python3 gen_makefile.py ; python3 gen_include.py
+          cd gle-library/scripts
+          python3 gen_makefile.py ; python3 gen_include.py
 
       - name: Package Library Source
+        shell: bash
         run: |
           set -euo pipefail
 
-          zip -r "gle-library-src-${VERSION}.zip" src include scripts
-          7z a -t7z "gle-library-src-${VERSION}.7z" src include scripts
+          cd gle-library
+
+          BASENAME="gle-library-src-${VERSION}"
+
+          zip -r "${BASENAME}.zip" src include scripts
+          7z a -t7z "${BASENAME}.7z" src include scripts
+          tar -cJf "${BASENAME}.tar.xz" src include scripts
 
       - name: Build GLE Library
         working-directory: ${{ github.workspace }}
@@ -98,29 +106,45 @@ jobs:
         run: |
           set -euo pipefail
 
-          export GLE_USRLIB="${GITHUB_WORKSPACE}/include:${GLE_USRLIB:-}"
+          # not really needed since library is allread installed in staging area
+          # export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
           export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
 
           cd src
           make
 
       - name: Package Complete Library
+        shell: bash
         run: |
           set -euo pipefail
 
-          zip -r "gle-library-${VERSION}.zip" src include scripts
-          7z a -t7z "gle-library-${VERSION}.7z" src include scripts
+          cd gle-library
+          BASENAME="gle-library-${VERSION}"
 
-      - name: Upload Artifacts - GLE Library zip file
+          zip -r "${BASENAME}.zip" src include scripts
+          7z a -t7z "${BASENAME}.7z" src include scripts
+          tar -cJf "${BASENAME}.tar.xz" src include scripts
+
+      - name: Collect Library Packages
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          {
+            echo "LIBRARY_PACKAGES<<EOF"
+            find "$PWD/gle-library" -maxdepth 1 -type f \
+              \( -name "gle-library-${VERSION}.*" \
+              -o -name "gle-library-src-${VERSION}.*" \) \
+              | sort
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload Artifacts - GLE Library
         uses: actions/upload-artifact@v7
         with:
           name: GLE Library
-          path: |
-            gle-library-${{ env.VERSION }}.zip
-            gle-library-${{ env.VERSION }}.7z
-            gle-library-src-${{ env.VERSION }}.zip
-            gle-library-src-${{ env.VERSION }}.7z
-          if-no-files-found: warn
+          path: ${{ env.LIBRARY_PACKAGES }}
+          if-no-files-found: error
           retention-days: 0
           compression-level: 0
 
@@ -138,11 +162,7 @@ jobs:
             GLE source commit: ${{ github.event.client_payload.sha }}
           draft: ${{ github.event.client_payload.draft == true }}
           prerelease: ${{ contains(github.event.client_payload.tag, '-') }}
-          files: |
-            gle-library-${{ env.VERSION }}.zip
-            gle-library-${{ env.VERSION }}.7z
-            gle-library-src-${{ env.VERSION }}.zip
-            gle-library-src-${{ env.VERSION }}.7z
+          files: ${{ env.LIBRARY_PACKAGES }}
           fail_on_unmatched_files: true
 
       - name: Upload Library to GLE Release
@@ -156,11 +176,10 @@ jobs:
 
           gh release view "$RELEASE_TAG" --repo vlabella/GLE
 
+          mapfile -t packages <<< "$LIBRARY_PACKAGES"
+
           gh release upload "$RELEASE_TAG" \
-            "gle-library-${VERSION}.zip" \
-            "gle-library-${VERSION}.7z" \
-            "gle-library-src-${VERSION}.zip" \
-            "gle-library-src-${VERSION}.7z" \
+            "${packages[@]}" \
             --repo vlabella/GLE \
             --clobber
 
