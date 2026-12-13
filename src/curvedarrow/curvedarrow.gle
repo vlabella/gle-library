@@ -160,7 +160,7 @@ sub curved_arrow_head x0 y0 a1 a2 deco outline
          closepath
       end path
    else
-      print "dx1 " dx11 " dy1 " dy11 " dx2 " dx21 " dy2 " dy21
+      ! print "dx1 " dx11 " dy1 " dy11 " dx2 " dx21 " dy2 " dy21
       begin path fill forestgreen
          local aa1 = bezier_slope_pt(x01,y01,dx11,dy11,dx21,dy21,x31,y31,xp1,yp1)
          local aa2 = bezier_slope_pt(x02,y02,dx12,dy12,dx22,dy22,x32,y32,xp2,yp2)

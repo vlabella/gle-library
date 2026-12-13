@@ -1,6 +1,6 @@
 size 18.75 21
 
-set font psh just tc hei 0.6
+set font ss just tc hei 0.6
 
 amove pagewidth()/2 pageheight()-0.1
 write "GLE supports these SVG/X11 standard colors (sorted by color)"

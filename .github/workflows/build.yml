@@ -1,7 +1,13 @@
 #
 # -- build.yml - build and bundle GLE-library
 #
-name: Build and Bundle GLE Library
+name: Build & Bundle GLE Library
+
+run-name: >-
+  ${{ github.event_name == 'repository_dispatch'
+      && format('[RELEASE {0}] Build & Bundle GLE Library', github.event.client_payload.tag)
+      || 'Build and Bundle GLE Library' }}
+
 on:
   # Triggers the workflow on push or pull request events but only for the "main" branch
 #  push:
@@ -16,148 +22,145 @@ on:
   repository_dispatch:
     types: [gle-release]
 
+permissions:
+ contents: write
+
+env:
+  STAGING_DIR: stage
+  PACKAGES_DIR: packages
+
 jobs:
-  # This workflow contains a single job called "build"
   build:
+    name: Build and bundle gle library
     # The type of runner that the job will run on
     runs-on: ubuntu-latest
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
-      - name: Checkout GLE Library
-        uses: actions/checkout@v7
 
       - name: Checkout GLE
         uses: actions/checkout@v7
         with:
-          repository: "vlabella/gle"
+          repository: vlabella/gle
+          ref: ${{ github.event.client_payload.sha || 'main' }}
           path: gle
 
-      - name: Extract version with grep (full SemVer)
+      - name: Build and stage GLE no gui no manual
+        uses: ./gle/.github/actions/build-linux
+        id: gle_build
+        with:
+          mode: build
+          build-gui: "false"
+          build-manual: "false"
+          build-manpages: "false"
+          build-tests: "false"
+          build-manip: "false"
+          staging-dir: ${{ env.STAGING_DIR }}
+          packages-dir: ${{ env.PACKAGES_DIR }}
+
+      - name: Verify staged GLE
         shell: bash
         run: |
             set -euo pipefail
-            VERSION="$(grep -Po '^\s*[Pp][Rr][Oo][Jj][Ee][Cc][Tt]\(\s*[^ )]+\s+[Vv][Ee][Rr][Ss][Ii][Oo][Nn]\s+\K[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?' gle/src/CMakeLists.txt | tr -d '\r')"
-            if [[ -z "${VERSION:-}" ]]; then
-              echo "Failed to extract VERSION from gle/src/CMakeLists.txt" >&2
-              exit 1
-            fi
-            echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Print the version number for confiramtion
-        run: printf '%s\n' "$VERSION"
+            GLE_BIN="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin/gle"
 
-      - name: Validate VERSION before release
+            test -x "$GLE_BIN"
+            echo "GLE executable: $GLE_BIN"
+
+      - name: Set Library Version
         shell: bash
+        env:
+          GLE_VERSION: ${{ steps.gle_build.outputs.gle_version }}
         run: |
-            set -euo pipefail
-            if [[ -z "${VERSION:-}" ]]; then
-              echo "VERSION is empty; aborting release." >&2
-              exit 1
-            fi
-            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([\-+][0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-              echo "VERSION '$VERSION' is not SemVer; aborting release." >&2
-              exit 1
-            fi
+          if [[ -z "$GLE_VERSION" ]]; then
+            echo "::error::GLE composite action returned an empty version"
+            exit 1
+          fi
 
-      - name: Add gle-library to GLE_USRLIB
-        working-directory: ${{github.workspace}}
-        run: export GLE_USRLIB=${{github.workspace}}/include:$GLE_USRLIB
-
-      - name: update apt
-        run: sudo apt-get update
-
-      - name: install packages
-        # do not install qt - not building the GUI
-        run: |
-         set -x
-         touch ${{github.workspace}}/gle/configure.args
-         sudo apt-get install cmake freeglut3-dev libboost-dev libcairo-dev libdeflate-dev \
-         libgs-dev libjpeg-turbo8-dev liblzma-dev libpixman-1-dev libpng-dev libtiff-dev \
-         libz-dev libpoppler-dev libpoppler-cpp-dev libpoppler-glib-dev \
-         libglib2.0-dev extra-cmake-modules ghostscript dpkg-dev docbook-to-man \
-         texlive texlive-latex-extra texlive-science dvipng latexmk
-
-      - name: Configure cmake
-        working-directory: ${{github.workspace}}/gle
-        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_GUI=OFF -DBUILD_MANIP=OFF
-
-      - name: Build GLE
-        working-directory: ${{github.workspace}}/gle
-        run: cmake --build build
-
-      - name: Install GLE
-        working-directory: ${{github.workspace}}/gle
-        run: DESTDIR=destroot cmake --install build
-
-      - name: Add GLE to PATH
-        working-directory: ${{github.workspace}}
-        run: export PATH=${{github.workspace}}/gle/destroot/usr/local/bin:$PATH
+          echo "VERSION=$GLE_VERSION" >> "$GITHUB_ENV"
 
       - name: Generate Makefile and Global Include
         working-directory: ${{github.workspace}}
         run: |
           cd scripts ; python3 gen_makefile.py ; python3 gen_include.py
 
-      - name: Create Zip File of Source
+      - name: Package Library Source
         run: |
-          zip -r gle-library-src-${{ env.VERSION }}.zip src include scripts
+          set -euo pipefail
+
+          zip -r "gle-library-src-${VERSION}.zip" src include scripts
+          7z a -t7z "gle-library-src-${VERSION}.7z" src include scripts
 
       - name: Build GLE Library
-        working-directory: ${{github.workspace}}
+        working-directory: ${{ github.workspace }}
+        shell: bash
         run: |
-          export GLE_USRLIB=${{github.workspace}}/include:$GLE_USRLIB \
-          PATH=${{github.workspace}}/gle/destroot/usr/local/bin:$PATH && \
-          cd src ; make
+          set -euo pipefail
 
-      - name: Package GLE Library
-        working-directory: ${{github.workspace}}
+          export GLE_USRLIB="${GITHUB_WORKSPACE}/include:${GLE_USRLIB:-}"
+          export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
+
+          cd src
+          make
+
+      - name: Package Complete Library
         run: |
-          zip -r gle-library-${{ env.VERSION }}.zip src include scripts
+          set -euo pipefail
+
+          zip -r "gle-library-${VERSION}.zip" src include scripts
+          7z a -t7z "gle-library-${VERSION}.7z" src include scripts
 
       - name: Upload Artifacts - GLE Library zip file
         uses: actions/upload-artifact@v7
         with:
           name: GLE Library
           path: |
-            ${{github.workspace}}/gle-library-${{ env.VERSION }}.zip
-            ${{github.workspace}}/gle-library-src-${{ env.VERSION }}.zip
+            gle-library-${{ env.VERSION }}.zip
+            gle-library-${{ env.VERSION }}.7z
+            gle-library-src-${{ env.VERSION }}.zip
+            gle-library-src-${{ env.VERSION }}.7z
           if-no-files-found: warn
           retention-days: 0
           compression-level: 0
 
-        # create release if started from gle-release workflow
-      - name: Create Release
-        if: ${{ github.event_name == 'repository_dispatch' && github.event.action == 'gle-release'}}
-        uses: softprops/action-gh-release@v2
+      - name: Create GLE Library Release
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'gle-release'
+        uses: softprops/action-gh-release@v3
         with:
-          token: ${{ secrets.GITHUB_TOKEN }} # This token is provided by Actions, you do not need to create your own token
+          token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ github.event.client_payload.tag }}
           name: ${{ github.event.client_payload.tag }}
-          body:  "Release to coincide with GLE release of same tag"
-          draft: false
-          prerelease: false
+          target_commitish: ${{ github.sha }}
+          body: |
+            GLE Library corresponding to release ${{ github.event.client_payload.tag }}.
 
-        # upload to release location if started with from release workflow
-      - name: Upload GLE Library zip file to Release Location
-        if: ${{ github.event_name == 'repository_dispatch' && github.event.action == 'gle-release'}}
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file_glob: true
-          file: ${{github.workspace}}/gle-library-*.zip
-          tag: ${{ github.event.client_payload.tag }}
-          overwrite: true
+            GLE source commit: ${{ github.event.client_payload.sha }}
+          draft: ${{ github.event.client_payload.draft == true }}
+          prerelease: ${{ contains(github.event.client_payload.tag, '-') }}
+          files: |
+            gle-library-${{ env.VERSION }}.zip
+            gle-library-${{ env.VERSION }}.7z
+            gle-library-src-${{ env.VERSION }}.zip
+            gle-library-src-${{ env.VERSION }}.7z
+          fail_on_unmatched_files: true
 
-        # upload to GLE release location as well
-      - name: Upload GLE Library zip file to GLE Release Location
-        if: ${{ github.event_name == 'repository_dispatch' && github.event.action == 'gle-release'}}
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GLE_PAT }}
-          file_glob: true
-          file: ${{github.workspace}}/gle-library-*.zip
-          tag: ${{ github.event.client_payload.tag }}
-          overwrite: true
-          repo_name: vlabella/GLE
+      - name: Upload Library to GLE Release
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'gle-release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GLE_PAT }}
+          RELEASE_TAG: ${{ github.event.client_payload.tag }}
+        run: |
+          set -euo pipefail
+
+          gh release view "$RELEASE_TAG" --repo vlabella/GLE
+
+          gh release upload "$RELEASE_TAG" \
+            "gle-library-${VERSION}.zip" \
+            "gle-library-${VERSION}.7z" \
+            "gle-library-src-${VERSION}.zip" \
+            "gle-library-src-${VERSION}.7z" \
+            --repo vlabella/GLE \
+            --clobber
 
