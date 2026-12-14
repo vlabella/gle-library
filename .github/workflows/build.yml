@@ -82,9 +82,9 @@ jobs:
           echo "VERSION=$GLE_VERSION" >> "$GITHUB_ENV"
 
       - name: Checkout GLE library
-          uses: actions/checkout@v7
-          with:
-            path: gle-library
+        uses: actions/checkout@v7
+        with:
+          path: gle-library
 
       - name: Generate Makefile and Global Include
         working-directory: ${{github.workspace}}
