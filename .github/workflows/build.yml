@@ -46,6 +46,20 @@ jobs:
           ref: ${{ github.event.client_payload.sha || 'main' }}
           path: gle
 
+      - name: Checkout GLE library
+        uses: actions/checkout@v7
+        with:
+          path: gle-library
+          ls -la gle-library
+          ls -la gle-library/include
+          ls -la ${GITHUB_WORKSPACE}/gle-library
+          ls -la ${GITHUB_WORKSPACE}/gle-library/include
+          ls -la gle/gle-library
+          ls -la gle/gle-library/include
+          ls -la gle/${GITHUB_WORKSPACE}/gle-library
+          ls -la gle/${GITHUB_WORKSPACE}/gle-library/include
+
+
       - name: Build and stage GLE no gui no manual
         uses: ./gle/.github/actions/build-linux
         id: gle_build
@@ -81,10 +95,6 @@ jobs:
 
           echo "VERSION=$GLE_VERSION" >> "$GITHUB_ENV"
 
-      - name: Checkout GLE library
-        uses: actions/checkout@v7
-        with:
-          path: gle-library
 
       - name: Generate Makefile and Global Include
         working-directory: ${{github.workspace}}
@@ -110,7 +120,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
+          ls -la gle-library
+          ls -la gle-library/include
+          ls -la ${GITHUB_WORKSPACE}/gle-library
+          ls -la ${GITHUB_WORKSPACE}/gle-library/include
           # not really needed since library is allready installed in staging area
           export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
           export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
