@@ -15,7 +15,7 @@ import glob
 from datetime import datetime
 import yaml
 
-config_filename   = "config.yaml"
+config_filenames = ("config.yml", "config.yaml")
 makefile_filename = "Makefile"
 png_dpi           = 150
 formats           = {'EPS':'eps','PDF':'pdf','PNG':'png'}
@@ -69,6 +69,18 @@ elif os_type == "Darwin":
 else:
     print(f"Unknown operating system: {os_type} - assuming Linux")
 
+
+categories_file = os.path.join(".", "categories.yaml")
+
+with open(categories_file, "r") as f:
+    categories = yaml.safe_load(f)
+
+category_settings = {
+    category["id"]: category
+    for category in categories
+}
+
+
 def load_yaml_to_dict(file_path):
     try:
         with open(file_path, 'r') as file:
@@ -78,6 +90,13 @@ def load_yaml_to_dict(file_path):
        print(f"Error while loading YAML file: {e}")
     except IOError as e:
        print(f"Unable to open file. {e}")
+
+def find_config_file(directory):
+    for filename in config_filenames:
+        path = os.path.join(directory, filename)
+        if os.path.isfile(path):
+            return path
+    return None
 
 def my_walk(top, topdown=True, onerror=None, followlinks=False, maxdepth=None):
     # adds max depth parameter
@@ -108,16 +127,35 @@ def my_walk(top, topdown=True, onerror=None, followlinks=False, maxdepth=None):
     if not topdown:
         yield top, dirs, nondirs
 
+
 def generate_makefile(root_dir,dpi,formats):
     root_makefile_content = []
     num_makefiles         = 0
     figures               = []
     for subdir, dirs, files in my_walk(root_dir,maxdepth=1):
         for dir_name in dirs:
+            config_path = find_config_file(os.path.join(subdir, dir_name))
+
+            if config_path is None:
+                print(f"Skipping {dir_name}: no config.yml or config.yaml")
+                continue
+
+            config = load_yaml_to_dict(config_path)
+
+            if not isinstance(config, dict):
+                print(f"Skipping {dir_name}: invalid configuration")
+                continue
+
             makefile_content = []
-            config = load_yaml_to_dict(os.path.join(subdir,dir_name,config_filename))
             gle_file = config['filename']
-            figures.append(dir_name)
+            category_id = config.get("category", "").lower()
+            category = category_settings.get(category_id, {})
+
+            if category.get("build", True):
+                figures.append(dir_name)
+            else:
+                print(f"Excluding {dir_name} from global Makefile (category: {category_id})")
+
             base_name = os.path.splitext(gle_file)[0]
             targets = {}
             target_files = []

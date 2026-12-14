@@ -52,6 +52,7 @@ all:
 	cd business_cards_10_per_A4 $(CSEP) $(MAKE)
 	cd butterfly $(CSEP) $(MAKE)
 	cd cavity $(CSEP) $(MAKE)
+	cd cesaro $(CSEP) $(MAKE)
 	cd circuit1 $(CSEP) $(MAKE)
 	cd circuit2 $(CSEP) $(MAKE)
 	cd circuit3 $(CSEP) $(MAKE)
@@ -123,6 +124,7 @@ all:
 	cd hat $(CSEP) $(MAKE)
 	cd heatmap $(CSEP) $(MAKE)
 	cd hello_world $(CSEP) $(MAKE)
+	cd hilbert $(CSEP) $(MAKE)
 	cd histogram $(CSEP) $(MAKE)
 	cd horizon $(CSEP) $(MAKE)
 	cd house $(CSEP) $(MAKE)
@@ -139,6 +141,7 @@ all:
 	cd labels $(CSEP) $(MAKE)
 	cd legend $(CSEP) $(MAKE)
 	cd let-multi-dim $(CSEP) $(MAKE)
+	cd levy $(CSEP) $(MAKE)
 	cd lindenmayer $(CSEP) $(MAKE)
 	cd line $(CSEP) $(MAKE)
 	cd linemode $(CSEP) $(MAKE)
@@ -157,6 +160,7 @@ all:
 	cd maunga3c $(CSEP) $(MAKE)
 	cd maungazoom $(CSEP) $(MAKE)
 	cd mesh $(CSEP) $(MAKE)
+	cd minkowski $(CSEP) $(MAKE)
 	cd mirrors $(CSEP) $(MAKE)
 	cd mutation $(CSEP) $(MAKE)
 	cd normal $(CSEP) $(MAKE)
@@ -256,6 +260,7 @@ clean:
 	cd business_cards_10_per_A4 $(CSEP) $(MAKE) clean
 	cd butterfly $(CSEP) $(MAKE) clean
 	cd cavity $(CSEP) $(MAKE) clean
+	cd cesaro $(CSEP) $(MAKE) clean
 	cd circuit1 $(CSEP) $(MAKE) clean
 	cd circuit2 $(CSEP) $(MAKE) clean
 	cd circuit3 $(CSEP) $(MAKE) clean
@@ -327,6 +332,7 @@ clean:
 	cd hat $(CSEP) $(MAKE) clean
 	cd heatmap $(CSEP) $(MAKE) clean
 	cd hello_world $(CSEP) $(MAKE) clean
+	cd hilbert $(CSEP) $(MAKE) clean
 	cd histogram $(CSEP) $(MAKE) clean
 	cd horizon $(CSEP) $(MAKE) clean
 	cd house $(CSEP) $(MAKE) clean
@@ -343,6 +349,7 @@ clean:
 	cd labels $(CSEP) $(MAKE) clean
 	cd legend $(CSEP) $(MAKE) clean
 	cd let-multi-dim $(CSEP) $(MAKE) clean
+	cd levy $(CSEP) $(MAKE) clean
 	cd lindenmayer $(CSEP) $(MAKE) clean
 	cd line $(CSEP) $(MAKE) clean
 	cd linemode $(CSEP) $(MAKE) clean
@@ -361,6 +368,7 @@ clean:
 	cd maunga3c $(CSEP) $(MAKE) clean
 	cd maungazoom $(CSEP) $(MAKE) clean
 	cd mesh $(CSEP) $(MAKE) clean
+	cd minkowski $(CSEP) $(MAKE) clean
 	cd mirrors $(CSEP) $(MAKE) clean
 	cd mutation $(CSEP) $(MAKE) clean
 	cd normal $(CSEP) $(MAKE) clean

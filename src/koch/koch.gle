@@ -29,7 +29,7 @@ sub kochflake wd depth
   koch x2 y0 x1 y1 depth
 end sub
 
-for i = 1 to 4
+for i = 1 to 6
   set color rgb(0,0,i/5)
-  kochflake 0.4*(1.8^i) i
+  kochflake 0.4*(1.48^i) i
 next i

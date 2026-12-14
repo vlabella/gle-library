@@ -19,7 +19,7 @@ set hei .3
 amove .3 .4
 text wall.gle
 amove 2 4
-sub sh f$ 
+sub sh f$
  set just left
  box -.5 .5 fill f$
  RMOVE .2 .1
@@ -77,14 +77,14 @@ sub mm name$
 	rline 0 -.8
 	rmove 0 .4
 	grestore
-	marker name$ 1 
-	rmove .3 0 
-	rline .5 0 
+	marker name$ 1
+	rmove .3 0
+	rline .5 0
 	rmove .2 -.15
 	write name$
-	grestore 
+	grestore
 	rmove 0 -.65
-end sub 
+end sub
 
 amove 12.5 19.4
 set font pldr hei .6
@@ -137,7 +137,7 @@ sub fnt f$ n$
  set just left font f$
  write n$
  rmove -.5 -.6
-end sub 
+end sub
 
 amove 2 19.4
 set hei 0.6 font pldr
@@ -148,8 +148,8 @@ amove 1.7 19.2
 box 2.2 0.9
 
 
-set hei .4 
-amove 2 18.5 
+set hei .4
+amove 2 18.5
 @fnt "rm" "Roman"
 @fnt "rmi" "Roman Italic"
 @fnt "rmb" "Roman Bold"
@@ -214,7 +214,7 @@ begin origin
      write z
      rmove -2.1 -.4
   next z
-	
+
   amove .5 .2
   set lstyle 9229
   rline 3 0
