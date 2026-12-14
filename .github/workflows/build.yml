@@ -51,16 +51,6 @@ jobs:
         with:
           path: gle-library
 
-      - name: Inspect GLE library
-        shell: bash
-        run: |
-          ls -la gle-library
-          ls -la gle-library/include
-          ls -la "${GITHUB_WORKSPACE}/gle-library"
-          ls -la "${GITHUB_WORKSPACE}/gle-library/include"
-          ls -la gle/gle-library
-          ls -la gle/gle-library/include
-
       - name: Build and stage GLE no gui no manual
         uses: ./gle/.github/actions/build-linux
         id: gle_build
@@ -122,14 +112,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ls -la gle-library
           ls -la gle-library/include
-          ls -la ${GITHUB_WORKSPACE}/gle-library
           ls -la ${GITHUB_WORKSPACE}/gle-library/include
           # not really needed since library is allready installed in staging area
           export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
           export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
-
           cd gle-library/src
           make
 
