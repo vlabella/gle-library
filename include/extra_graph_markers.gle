@@ -1,0 +1,202 @@
+!------------------------------------------------------------------------------
+! extra_graph_markers.gle
+!
+! Additional graph markers for GLE.
+! This file contains user-contributed marker definitions that extend the
+! standard markers built into GLE.
+!
+! Installation
+! ------------
+! Place this file in a directory searched by GLE, or provide the full path
+! in the include statement.
+!
+! Usage
+! -----
+! Include this file before creating graphs:
+!
+!     include "extra_graph_markers.gle"
+!
+! Once included, any marker defined in this file may be used anywhere a
+! normal graph marker is accepted.
+!
+! Example:
+!
+!     begin graph
+!         data "data.csv"
+!         d1 marker hexagon
+!     end graph
+!
+! Defining New Markers
+! --------------------
+! A custom graph marker consists of:
+!
+!   1. An object that draws the marker shape.
+!   2. A marker callback subroutine with arguments:
+!
+!          hsize  - marker size
+!          mdata  - marker data supplied by GLE
+!
+!   3. A marker registration statement:
+!
+!          define marker marker_name callback_sub
+!
+! Example:
+!
+!     begin object myShape width height
+!         ...
+!     end object
+!
+!     sub myMarker hsize mdata
+!         draw myShape.cc hsize hsize
+!     end sub
+!
+!     define marker mymarker myMarker
+!
+! Marker Naming Guidelines
+! ------------------------
+! - Use lowercase names.
+! - Choose descriptive names.
+! - Avoid names that conflict with built-in GLE markers.
+! - Keep object and subroutine names unique.
+!
+!------------------------------------------------------------------------------
+begin object hexagonMainSub width height
+    gsave
+    default width 1
+    default height 1
+
+    dx = width/2*cos(torad(30))
+    dy = height/2*sin(torad(30))
+
+    amove 0 height/4+dy
+
+    begin path stroke
+        aline +dx +height/4
+        aline +dx -height/4
+        aline   0 -height/4-dy
+        aline -dx -height/4
+        aline -dx +height/4
+        closepath
+    end path
+
+    grestore
+end object
+
+
+begin object whexagonMainSub width height
+    gsave
+    default width 1
+    default height 1
+
+    dx = width/2*cos(torad(30))
+    dy = height/2*sin(torad(30))
+
+    amove 0 height/4+dy
+
+    begin path fill white stroke
+        aline +dx +height/4
+        aline +dx -height/4
+        aline   0 -height/4-dy
+        aline -dx -height/4
+        aline -dx +height/4
+        closepath
+    end path
+
+    grestore
+end object
+
+
+begin object fhexagonMainSub width height
+    gsave
+    default width 1
+    default height 1
+
+    dx = width/2*cos(torad(30))
+    dy = height/2*sin(torad(30))
+
+    amove 0 height/4+dy
+
+    begin path fill stroke
+        aline +dx +height/4
+        aline +dx -height/4
+        aline   0 -height/4-dy
+        aline -dx -height/4
+        aline -dx +height/4
+        closepath
+    end path
+
+    grestore
+end object
+
+
+sub hexagonMarkerSub hsize mdata
+    draw hexagonMainSub.cc hsize hsize
+end sub
+
+sub whexagonMarkerSub hsize mdata
+    draw whexagonMainSub.cc hsize hsize
+end sub
+
+sub fhexagonMarkerSub hsize mdata
+    draw fhexagonMainSub.cc hsize hsize
+end sub
+
+
+define marker hexagon  hexagonMarkerSub
+define marker whexagon whexagonMarkerSub
+define marker fhexagon fhexagonMarkerSub
+
+
+begin object octagonPath width height
+    c = width/(2+sqrt(2))
+    amove c 0
+    aline width-c 0
+    aline width c
+    aline width height-c
+    aline width-c height
+    aline c height
+    aline 0 height-c
+    aline 0 c
+    closepath
+end object
+
+begin object octagonMainSub width height
+    gsave
+    begin path stroke
+        draw octagonPath width height
+    end path
+    grestore
+end object
+
+begin object woctagonMainSub width height
+    gsave
+    begin path fill white stroke
+        draw octagonPath width height
+    end path
+    grestore
+end object
+
+begin object foctagonMainSub width height
+    gsave
+    begin path fill stroke
+        draw octagonPath width height
+    end path
+    grestore
+end object
+
+sub octagonMarkerSub hsize mdata
+    draw octagonMainSub.cc hsize hsize
+end sub
+
+sub woctagonMarkerSub hsize mdata
+    draw woctagonMainSub.cc hsize hsize
+end sub
+
+sub foctagonMarkerSub hsize mdata
+    draw foctagonMainSub.cc hsize hsize
+end sub
+
+define marker octagon  octagonMarkerSub
+define marker woctagon woctagonMarkerSub
+define marker foctagon foctagonMarkerSub
+
