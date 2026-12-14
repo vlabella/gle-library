@@ -50,15 +50,16 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: gle-library
+
+      - name: Inspect GLE library
+        shell: bash
+        run: |
           ls -la gle-library
           ls -la gle-library/include
-          ls -la ${GITHUB_WORKSPACE}/gle-library
-          ls -la ${GITHUB_WORKSPACE}/gle-library/include
+          ls -la "${GITHUB_WORKSPACE}/gle-library"
+          ls -la "${GITHUB_WORKSPACE}/gle-library/include"
           ls -la gle/gle-library
           ls -la gle/gle-library/include
-          ls -la gle/${GITHUB_WORKSPACE}/gle-library
-          ls -la gle/${GITHUB_WORKSPACE}/gle-library/include
-
 
       - name: Build and stage GLE no gui no manual
         uses: ./gle/.github/actions/build-linux
