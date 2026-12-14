@@ -101,7 +101,8 @@ jobs:
         working-directory: ${{github.workspace}}
         run: |
           cd gle-library/scripts
-          python3 gen_makefile.py ; python3 gen_include.py
+          python3 gen_makefile.py
+          python3 gen_include.py
 
       - name: Package Library Source
         shell: bash
