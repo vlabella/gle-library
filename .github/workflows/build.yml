@@ -39,6 +39,17 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
 
+      - name: Install LaTeX dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            dvipng \
+            latexmk \
+            texlive \
+            texlive-latex-extra \
+            texlive-science
+
       - name: Checkout GLE
         uses: actions/checkout@v7
         with:
