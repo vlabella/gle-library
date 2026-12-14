@@ -111,8 +111,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          # not really needed since library is allread installed in staging area
-          # export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
+          # not really needed since library is allready installed in staging area
+          export GLE_USRLIB="${GITHUB_WORKSPACE}/gle-library/include:${GLE_USRLIB:-}"
           export PATH="${GITHUB_WORKSPACE}/${{ env.STAGING_DIR }}/usr/bin:$PATH"
 
           cd gle-library/src
