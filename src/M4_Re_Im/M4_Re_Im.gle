@@ -1,30 +1,37 @@
 ! Example by Jan Soubusta
 
-size 21 10.5
+size 21.5 10.5
 
-alfa = 25
-beta = 35
-mmax = 4
-
-persp_scale = 3
-
+! ----------------------------------------------------------------------
+!  Parameters
+! ----------------------------------------------------------------------
 include "matrix_3D.gle"
+initializ_3D_box 6 25 35 3 .2
+mmax = 4    ! size of the matrix to plot
+
+!-----------------------------------------------------------
 
 sub namaluj_graf jmeno$ skip_lines polabel_xy popisz$
    begin origin
       if (popisz$="re") then
-         z_axis_min = -.5
-         z_axis_max  =  1
+         initializ_3D_axes -.55 1 0 2 2.6
+         formatz$="fix 1"
       else
-         z_axis_min = -.5
-         z_axis_max  = 0.5
+         initializ_3D_axes -.5 .5 0 2 2.6
          formatz$="fix 2"
       end if
-      dmin = z_axis_min
-      dmax = z_axis_max
-      z0=normalize_z(0)
+      initializ_3D_infinity 0 -3
+      
+      draw_back_frame           ! back of the cube
+      draw_contour_back         ! broken line at zero level on the back
 
-      draw_back_frame
+! Contours on the back
+!      if (popisz$="re") then
+!        draw_contour_back .5
+!      else
+!        draw_contour_back -.25
+!        draw_contour_back .25
+!      end if 
 
       fopen jmeno$ vstup read
       local k
@@ -36,28 +43,36 @@ sub namaluj_graf jmeno$ skip_lines polabel_xy popisz$
       next k
       fclose vstup
 
-      draw_middle_frame
+      draw_middle_frame         ! six additional lines of the cube.
+      draw_contour_front        ! broken line at zero level on the front
 
       if (popisz$="re") then
-         draw_z_ticks -.5 1 .5
+         draw_z_ticks -.5 1 .5 .2 "rc"
       else
-         draw_z_ticks -.5 .5 .25
+         draw_z_ticks -.5 .5 .25 .2 "rc"
       end if
 
       draw_xy_ticks
 
-      if polabel_xy then
-         label_x 1 "HH"
-         label_x 2 "HV"
-         label_x 3 "VH"
-         label_x 4 "VV"
-
-         label_y 1 "HH"
-         label_y 2 "HV"
-         label_y 3 "VH"
-         label_y 4 "VV"
+      if (polabel_xy) then
+         dd = .12
+         label_x 1 "HH" dd
+         label_x 2 "HV" dd
+         label_x 3 "VH" dd
+         label_x 4 "VV" dd
+         dd = .1
+         label_y 1 "HH" dd
+         label_y 2 "HV" dd
+         label_y 3 "VH" dd
+         label_y 4 "VV" dd
+         gsave
+          set hei .45
+          title_x "row" .26
+          title_y "column" .22
+         grestore
       end if
    end origin
+!   print dmin dmax
 end sub
 
 sub print_xy x y txt$
@@ -66,27 +81,16 @@ sub print_xy x y txt$
 end sub
 
 !-----------------------------------------------------------
-
-set just cc hei 0.3 color black
-x0=0; y0=0
-project_3D2D .5 .5 .5
-x0 = pagewidth()/2-xgr-4.6
-y0 = pageheight()/2-ygr+.8
-
-project_3D2D .5 .5 .5
-xgrp = xgr+0
-ygrp = ygr-3
-
-!-----------------------------------------------------------
+set just cc hei 0.4 color black
 
 filek$ = "sample_3D.dat"
 amove 0 0
-namaluj_graf filek$ 1 true "re"
+namaluj_graf filek$ 1 True "re"
 
-amove 10.5 0
-namaluj_graf filek$ 6 true "im"
+amove 10.8 0
+namaluj_graf filek$ 6 True "im"
 
-set just cc hei .6 color black
+set just cc hei .5 color black
 kam = 8
 print_xy 2    kam "Re"
-print_xy 12.5 kam "Im"
+print_xy 12.8 kam "Im"

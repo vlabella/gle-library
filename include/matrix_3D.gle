@@ -4,7 +4,7 @@
 !                                                                      !
 ! Modified BSD License                                                 !
 !                                                                      !
-! Copyright (C) 2009 Jan Soubusta                                      !
+! Copyright (C) 2026 Jan Soubusta                                      !
 !                                                                      !
 ! Redistribution and use in source and binary forms, with or without   !
 ! modification, are permitted provided that the following conditions   !
@@ -42,13 +42,15 @@
 ! Global constants with typical values:
 ! ----------------------------------------------------------------------
 ! mmax       (4 or 16) size of the matrix
-! r          (6 cm)    the matrix is drawn to a 3D cube r.r.r
+! r_3D       (6 cm)    the matrix is drawn to a 3D cube: 6 x 6 x 6
+!            all x,y,z coordinates are normalized to interval < 0, 1 >
 ! alfa       (25 deg)  rotation of the cube in horizontal direction
 ! beta       (30 deg)  rotation of the cube in vertical direction
 ! ----------------------------------------------------------------------
-! x0,y0                position of the left bottom corner of the cube
+! x0_3D,y0_3D  (0,0)   position of the left bottom corner of the cube
 ! xgrp, ygrp           position of the perspective point of infinity
 ! persp_scale  (3)     perspective scale
+! bar_2D_spc   (.1)    spacing between bars 
 ! ----------------------------------------------------------------------
 ! z_axis_min   z_axis_bottom_value
 ! z_axis_max   z_axis_top_value
@@ -79,6 +81,14 @@
 ! Calculates normalized z coordinate in a range (0,1)
 ! (zvalue - bottom_z_value)/(top_z_value - bottom_z_value)
 !
+! sub draw_contour_back zvalue k cara
+! Draws a contour line at a level zvalue on the back of the cube.
+! k=1 left, k=2 right side, k=3 both
+! >> set lstyle cara
+!
+! sub draw_contour_front zvalue k cara
+! Similar but on the front of the cube.
+!
 ! sub draw_bar_z i j zvalue
 ! Draws one bar, (i,j) element of the matrix with a given value (zvalue).
 !
@@ -87,7 +97,8 @@
 ! and displays the elements in reverse order (the last one the first).
 ! This condition ensures correct resulting visualization.
 !
-! sub draw_z_ticks h1 h2 h3
+! sub draw_z_ticks h1 h2 h3 dist styl$
+! default distance dist=.35 and style styl$="cc"
 ! Draws ticks with labels to z_axis: from h1, to h2, with a step h3.
 ! The format of z_axis labels can be set, e.g.
 ! formatz$ = "fix 2"
@@ -95,48 +106,43 @@
 ! sub draw_xy_ticks
 ! Draws ticks to x_axis and y_axis
 !
-! sub label_x i txt$
-! Draws label txt$ to i-th x_axis tick.
+! sub draw_xy_ticks2 po
+! Similar, but each po tick is longer.
 !
-! sub label_y i txt$
+! sub label_x i txt$ dist
+! Draws label txt$ to i-th x_axis tick.
+! defaul distance dist=.15
+!
+! sub label_y i txt$ dist
 ! Draws label txt$ to i-th y_axis tick.
-
-r = 6
-color_frame$ = "black"
-col_T$  = "rgb(1,.8,.8)"
-col_L$  = "rgb(.8,.8,1)"
-col_R$  = "rgb(.8,1,.8)"
-col_BR$ = "rgb(.6,.6,1)"
-col_BL$ = "rgb(.6,1,.6)"
-
-dmin = z_axis_min
-dmax = z_axis_max
-
-sa = sin(torad(alfa))
-ca = cos(torad(alfa))
-sb = sin(torad(beta))
-cb = cos(torad(beta))
-ux = todeg(atan((ca/sa)*sb))
-uy = -todeg(atan((sa/ca)*sb))
-
-x0 = 0; y0 = 0
-
-set join round just cc
-
-!-----------------------------------------------------------
+! defaul distance dist=.15
+!
+! sub title_x txt$ dist
+! Plots title txt$ to the midle of x_axis at a distance dist.
+!
+! sub title_y txt$ dist
+! Plots title txt$ to the midle of y_axis at a distance dist.
+!
+! sub draw_bar_graph_3d f$
+! Draws 3D matrix from the file f$ with default parameters.
+! ----------------------------------------------------------------------
+!-----------------------------------------------------------------------
 
 sub project_3D2D s1 s2 s3
-   xgr = x0+r*(s1*ca+s2*sa)
-   local zp  = s1*sa-s2*ca
-   ygr = y0+r*(s3*cb-zp*sb)
+   xgr = x0_3D+r_3D*(s1*ca+s2*sa)
+   local zp  =       s1*sa-s2*ca
+   ygr = y0_3D+r_3D*(s3*cb-zp*sb)
    zp  = s3*sb+zp*cb
-   ! perspektiva
+   if (persp_scale<=0) then ! if perspective view is NOT required
+      return
+   end if 
+   ! if perspective view is REQUIRED
    if (zp<persp_scale) then
       local zper = persp_scale/(persp_scale-zp)
       xgr = zper*xgr+(1-zper)*xgrp
       ygr = zper*ygr+(1-zper)*ygrp
    else
-      ! IT IS OUT, predmety nejsou prede mnou, ale za mnou
+      print "IT IS OUT, parameter {persp_scale} has to be increased"
       xgr = 0
       ygr = 0
    end if
@@ -196,15 +202,79 @@ sub draw_front_frame
 end sub
 
 !-----------------------------------------------------------
+!-----------------------------------------------------------
+
+sub normalize_z zvalue       ! zvalue  (0 , 1) remember limits
+   local vys
+   if (zvalue<dmin) then
+     dmin=zvalue
+   else if (zvalue>dmax) then
+     dmax=zvalue
+   end if
+   vys=(zvalue-z_axis_min)/(z_axis_max-z_axis_min)
+   return vys
+end sub
+
+!-----------------------------------------------------------
+
+sub normalize_z0 zvalue       ! zvalue  (0 , 1)
+   local vys
+   vys=(zvalue-z_axis_min)/(z_axis_max-z_axis_min)
+   return vys
+end sub
+
+!-----------------------------------------------------------
+
+sub draw_contour_back zvalue k cara
+   default zvalue 0
+   default k 0
+   default cara 3
+   gsave
+   set lstyle cara color color_frame$
+   z = normalize_z(zvalue)
+   if k=1 then
+      od_do 0 0 z 0 1 z
+   else if k=2 then
+      od_do 0 1 z 1 1 z
+   else   
+      od_do 0 0 z 0 1 z
+      _do 1 1 z
+   end if
+   grestore
+end sub
+
+!-----------------------------------------------------------
+
+sub draw_contour_front zvalue k cara
+   default zvalue 0
+   default k 0
+   default cara 3
+   gsave
+   set lstyle cara color color_frame$
+   z = normalize_z(zvalue)
+   if k=1 then
+      od_do 0 0 z 1 0 z
+   else if k=2 then
+      od_do 1 0 z 1 1 z
+   else   
+      od_do 0 0 z 1 0 z
+      _do 1 1 z
+   end if
+   grestore
+end sub
+
+!-----------------------------------------------------------
+!-----------------------------------------------------------
 
 sub draw_bar_z_zero i j
-   project_3D2D (i-1)/mmax (j-1)/mmax z0
+   local spc = bar_2D_spc
+   project_3D2D (i-1+spc)/mmax (j-1+spc)/mmax z0 !!!
    x_1=xgr; y_1=ygr
-   project_3D2D (i)/mmax (j-1)/mmax z0
+   project_3D2D (i-spc)/mmax (j-1+spc)/mmax z0   !!!
    x_2=xgr; y_2=ygr
-   project_3D2D (i)/mmax (j)/mmax z0
+   project_3D2D (i-spc)/mmax (j-spc)/mmax z0     !!!
    x_3=xgr; y_3=ygr
-   project_3D2D (i-1)/mmax (j)/mmax z0
+   project_3D2D (i-1+spc)/mmax (j-spc)/mmax z0   !!!
    x_4=xgr; y_4=ygr
    begin path fill col_T$ stroke
       amove x_1 y_1
@@ -218,35 +288,37 @@ end sub
 !-----------------------------------------------------------
 
 sub draw_bar_z_up i j z
-   project_3D2D (i-1)/mmax (j-1)/mmax z
-   x_1=xgr; y_1=ygr
-   project_3D2D (i)/mmax (j-1)/mmax z
+   local spc = bar_2D_spc 
+   project_3D2D (i-1+spc)/mmax (j-1+spc)/mmax z  !!!
+   x_1=xgr; y_1=ygr  
+   project_3D2D (i-spc)/mmax (j-1+spc)/mmax z    !!!
    x_2=xgr; y_2=ygr
-   project_3D2D (i)/mmax (j)/mmax z
+   project_3D2D (i-spc)/mmax (j-spc)/mmax z      !!!
    x_3=xgr; y_3=ygr
-   project_3D2D (i-1)/mmax (j)/mmax z
+   project_3D2D (i-1+spc)/mmax (j-spc)/mmax z    !!!
    x_4=xgr; y_4=ygr
-   project_3D2D (i-1)/mmax (j-1)/mmax z0
+
+   project_3D2D (i-1+spc)/mmax (j-1+spc)/mmax z0 !!!
    x_01=xgr; y_01=ygr
-   project_3D2D (i)/mmax (j-1)/mmax z0
+   project_3D2D (i-spc)/mmax (j-1+spc)/mmax z0   !!!
    x_02=xgr; y_02=ygr
-   project_3D2D (i)/mmax (j)/mmax z0
+   project_3D2D (i-spc)/mmax (j-spc)/mmax z0     !!!
    x_03=xgr; y_03=ygr
-   begin path fill col_T$ stroke
+   begin path fill col_T$ stroke !! upper !!!
       amove x_1 y_1
       aline x_2 y_2
       aline x_3 y_3
       aline x_4 y_4
       closepath
    end path
-   begin path fill col_L$ stroke
+   begin path fill col_L$ stroke !! left side !!!
       amove x_1 y_1
       aline x_01 y_01
       aline x_02 y_02
       aline x_2 y_2
       closepath
    end path
-   begin path fill col_R$ stroke
+   begin path fill col_R$ stroke !! right side !!!
       amove x_2 y_2
       aline x_02 y_02
       aline x_03 y_03
@@ -258,47 +330,48 @@ end sub
 !-----------------------------------------------------------
 
 sub draw_bar_z_down i j z
-   project_3D2D (i-1)/mmax (j-1)/mmax z
+   local spc = bar_2D_spc
+   project_3D2D (i-1+spc)/mmax (j-1+spc)/mmax z  !!!
    x_1=xgr; y_1=ygr
-   project_3D2D (i)/mmax (j-1)/mmax z
+   project_3D2D (i-spc)/mmax (j-1+spc)/mmax z    !!!
    x_2=xgr; y_2=ygr
-   project_3D2D (i)/mmax (j)/mmax z
+   project_3D2D (i-spc)/mmax (j-spc)/mmax z      !!!
    x_3=xgr; y_3=ygr
-   project_3D2D (i-1)/mmax (j)/mmax z
+   project_3D2D (i-1+spc)/mmax (j-spc)/mmax z    !!!
    x_4=xgr; y_4=ygr
 
-   project_3D2D (i-1)/mmax (j-1)/mmax z0
+   project_3D2D (i-1+spc)/mmax (j-1+spc)/mmax z0 !!!
    x_01=xgr; y_01=ygr
-   project_3D2D (i)/mmax (j-1)/mmax z0
+   project_3D2D (i-spc)/mmax (j-1+spc)/mmax z0   !!!
    x_02=xgr; y_02=ygr
-   project_3D2D (i)/mmax (j)/mmax z0
+   project_3D2D (i-spc)/mmax (j-spc)/mmax z0     !!!
    x_03=xgr; y_03=ygr
-   project_3D2D (i-1)/mmax (j)/mmax z0
+   project_3D2D (i-1+spc)/mmax (j-spc)/mmax z0   !!!
    x_04=xgr; y_04=ygr
-
+   
    begin clip
-      begin path clip
+      begin path clip !! zero !!!
          amove x_01 y_01
          aline x_02 y_02
          aline x_03 y_03
          aline x_04 y_04
          closepath
       end path
-      begin path fill col_T$ stroke
+      begin path fill col_T$ stroke !! bottom !!!
          amove x_1 y_1
          aline x_2 y_2
          aline x_3 y_3
          aline x_4 y_4
          closepath
       end path
-      begin path fill col_BL$ stroke
+      begin path fill col_BL$ stroke !! left inside !!!
          amove x_1 y_1
          aline x_01 y_01
          aline x_04 y_04
          aline x_4 y_4
          closepath
       end path
-      begin path fill col_BR$ stroke
+      begin path fill col_BR$ stroke !! right inside !!!
          amove x_4 y_4
          aline x_04 y_04
          aline x_03 y_03
@@ -306,14 +379,14 @@ sub draw_bar_z_down i j z
          closepath
       end path
    end clip
-   begin path fill col_L$ stroke
+   begin path fill col_L$ stroke !! left side !!!
       amove x_1 y_1
       aline x_01 y_01
       aline x_02 y_02
       aline x_2 y_2
       closepath
    end path
-   begin path fill col_R$ stroke
+   begin path fill col_R$ stroke !! right side !!!
       amove x_2 y_2
       aline x_02 y_02
       aline x_03 y_03
@@ -324,29 +397,8 @@ end sub
 
 !-----------------------------------------------------------
 
-sub normalize_z zvalue       !zvalue  (0 , 1)
-   local vys
-   if (zvalue<dmin) then
-     dmin=zvalue
-   else if (zvalue>dmax) then
-     dmax=zvalue
-   end if
-   vys=(zvalue-z_axis_min)/(z_axis_max-z_axis_min)
-   return vys
-end sub
-
-!-----------------------------------------------------------
-
-sub normalize_z0 zvalue       !zvalue  (0 , 1)
-   local vys
-   vys=(zvalue-z_axis_min)/(z_axis_max-z_axis_min)
-   return vys
-end sub
-
-!-----------------------------------------------------------
-
 sub draw_bar_z i j zvalue
-   z=normalize_z(zvalue)
+   z = normalize_z(zvalue)
    if (z>z0) then
       draw_bar_z_up i j z
    else if (z<z0) then
@@ -368,19 +420,21 @@ sub draw_matrix_row k l
 end sub
 
 !-----------------------------------------------------------
+!-----------------------------------------------------------
 
-sub draw_z_ticks h1 h2 h3
+sub draw_z_ticks h1 h2 h3 dist styl$
+   default dist .35
+   default styl "cc"
    kk=(h2-h1)/h3
+   gsave
+   set just styl$
    for k=0 to kk
       zvalue=h1+k*h3
       z=normalize_z0(zvalue)
-      !@od_do 0 0 z -.03 -.03 z
-      !@project_3D2D -.07 -.07 z
-      !  amove xgr ygr+.05
       project_3D2D 0 0 z
       amove xgr ygr
       rline -.2 0
-      rmove -.35 0
+      rmove -dist 0
       if (formatz$="") then
           if (abs(zvalue)<1e-5) then
              write 0
@@ -391,6 +445,7 @@ sub draw_z_ticks h1 h2 h3
          write format$(zvalue,formatz$)
       end if
    next k
+   grestore
 end sub
 
 !-----------------------------------------------------------
@@ -420,8 +475,9 @@ end sub
 
 !-----------------------------------------------------------
 
-sub label_x i txt$
-   project_3D2D (i-.5)/mmax -.2 0
+sub label_x i txt$ dist
+   default dist .15
+   project_3D2D (i-.5)/mmax -dist 0
    amove xgr ygr
    begin rotate ux
       write txt$
@@ -430,8 +486,9 @@ end sub
 
 !-----------------------------------------------------------
 
-sub label_y i txt$
-   project_3D2D 1.15 (i-.5)/mmax 0
+sub label_y i txt$ dist
+   default dist .15
+   project_3D2D 1+dist (i-.5)/mmax 0
    amove xgr ygr
    begin rotate uy
       write txt$
@@ -440,15 +497,109 @@ end sub
 
 !-----------------------------------------------------------
 
+sub title_x txt$ dist
+   default dist .2
+   project_3D2D .5 -dist 0 
+   amove xgr ygr
+   tx = xgr; ty = ygr
+   project_3D2D 1 -dist 0
+   utx = todeg(atan((ygr-ty)/(xgr-tx)))
+   begin rotate utx
+      write txt$
+   end rotate
+end sub
+
+!-----------------------------------------------------------
+
+sub title_y txt$ dist
+   default dist .2
+   project_3D2D 1+dist .5 0 
+   amove xgr ygr
+   tx = xgr; ty = ygr
+   project_3D2D 1+dist 1 0
+   uty = todeg(atan((ygr-ty)/(xgr-tx)))
+   begin rotate uty
+      write txt$
+   end rotate
+end sub
+
+!-----------------------------------------------------------
+! cube size r and its rotation alpha beta
+! perspective scale = 0 or < 0 means WITHOUT perspective
+! > 1 means WITH perspective
+! relative spacing between bars 
+! color_frame is color of the lines of the surrounding box 
+!-----------------------------------------------------------
+sub initializ_3D_box r alfa beta per_sc spacing col$
+   default r 6
+   default alfa 25
+   default beta 35
+   default per_sc 5
+   default spacing 0.1
+   default col "black"
+      
+   r_3D = r
+   sa = sin(torad(alfa))
+   ca = cos(torad(alfa))
+   sb = sin(torad(beta))
+   cb = cos(torad(beta))
+   ux = todeg(atan((ca/sa)*sb))
+   uy = -todeg(atan((sa/ca)*sb))
+
+   persp_scale = per_sc      ! perspective scale
+   bar_2D_spc = spacing      ! bars relative spacing
+   
+   set join round just cc
+   color_frame$ = col$
+   col_T$  = "rgb(1,.7,.7)"
+   col_L$  = "rgb(.7,.7,1)"
+   col_R$  = "rgb(.7,1,.7)"
+   col_BR$ = "rgb(.5,.5,1)"
+   col_BL$ = "rgb(.5,1,.5)"
+end sub
+
+!-----------------------------------------------------------
+
+! Setting global parameters z-axis: min, max and bottom of 3D bars
+! x0, y0 is a translation of the resulting graph 
+!-----------------------------------------------------------
+sub initializ_3D_axes zmin zmax zzero x0 y0
+   default zmin 0
+   default zmax 1
+   default zzero 0
+   default x0 0
+   default y0 0
+      
+   z_axis_min = zmin
+   dmin = zmin
+   z_axis_max = zmax
+   dmax = zmax
+
+   x0_3D = x0
+   y0_3D = y0
+   z0 = normalize_z(zzero)
+end sub
+
+!-----------------------------------------------------------
+! compute position of the perspective point of infinity (xgrp, ygrp)
+!-----------------------------------------------------------
+sub initializ_3D_infinity x y
+   project_3D2D 0.5 0.5 0.5
+   xgrp = xgr+x; ygrp = ygr+y
+end sub
+
+!-----------------------------------------------------------
+!-----------------------------------------------------------
+!-----------------------------------------------------------
+
 sub draw_bar_graph_3d f$
    draw_back_frame
+   if (bar_2D_spc>0) then draw_contour_back
    fopen f$ vstup read
    for k = 1 to mmax
       draw_matrix_row k 1
    next k
    fclose vstup
    draw_middle_frame
-   draw_front_frame
+   !draw_front_frame
 end sub
-
-
