@@ -2,46 +2,52 @@
 
 size 11 11
 
-mmax = 16   ! size of the matrix
-
-alfa = 25   ! rotation of the cube in horizontal direction
-beta = 35   ! rotation of the cube in vertical direction
-
-z_axis_min  = -.5
-z_axis_max  = 0.5
-persp_scale = 3      ! perspective scale
-
+! ----------------------------------------------------------------------
+!  Parameters
+! ----------------------------------------------------------------------
 include "matrix_3D.gle"
+initializ_3D_box 6 25 35 3 .15
+initializ_3D_axes -.55 0.55 0 
+initializ_3D_infinity 0 -3
+mmax = 16   ! size of the matrix to plot
 
-z0 = normalize_z(0)  ! origin of z-axis at 0
-
-! compute position of the perspective point of infinity (xgrp, ygrp)
-project_3D2D 0.5 0.5 0.5
-xgrp = xgr+0; ygrp = ygr-3
-
-begin object graph
-
+!-----------------------------------------------------------
+begin object graph3D
    ! draw the graph based on data matrix in "xim03.dat"
    draw_bar_graph_3d "xim03.dat"
+   
+!   draw_front_frame
+   if (bar_2D_spc>0) then draw_contour_front
 
    ! draw the axis ticks
-   draw_z_ticks z_axis_min z_axis_max .25
-   draw_xy_ticks2 5
+   draw_z_ticks -.5 .5 .25 .15 "rc"    ! adjusted to right at a distance .15
+   draw_xy_ticks2 5                    ! every 5-th is longer
 
    ! draw the x-axis tick labels
-   label_x 1  "HHHH"
-   label_x 6  "HVHV"
-   label_x 11 "VHVH"
-   label_x 16 "VVVV"
+   dd = .18    ! default distance is .15
+   gsave
+   set hei .3
+   label_x 1  "HHHH" dd
+   label_x 6  "HVHV" dd
+   label_x 11 "VHVH" dd
+   label_x 16 "VVVV" dd
 
-   ! draw the y-axis tick labels
    label_y 1  "HHHH"
    label_y 6  "HVHV"
    label_y 11 "VHVH"
    label_y 16 "VVVV"
-
+   grestore
+   
+   color_frame$ = "black"
+   gsave
+     set hei .45
+     title_x "output" dist .35
+     title_y "input" dist .3
+   grestore
 end object
 
+!-----------------------------------------------------------
 ! center the graph on the page
+set hei .35
 amove pagewidth()/2 pageheight()/2
-draw graph.cc
+draw graph3D.cc
