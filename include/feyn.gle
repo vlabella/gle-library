@@ -36,7 +36,7 @@
 !                                                                      !
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-! Drawing Feynman diagrams, version 1.2
+! Drawing Feynman diagrams, version 1.2.1
 ! for documentation see
 ! Drawing Feynman diagrams with GLE,
 ! Comp. Phys. Commun. 283 (2023) 108590
@@ -679,10 +679,10 @@ DefVertA = 0.1
 VertA = DefVertA ! size
 VertR = 0 ! rotate counterclockwise by the angle pi*VertR/n
 
-! Regular polygon
+! Regular n-gon
 sub PVert n
     fd = 2*pi/n
-    fm = 2*pi-fd
+    fm = 2*pi-0.5*fd
     begin origin
 	begin rotate 180*VertR/n
 	    begin path fill FillC$
@@ -692,6 +692,21 @@ sub PVert n
 		next fi
 		aline 0 VertA
 	    end path
+	end rotate
+    end origin
+end sub
+
+! n-ray star
+sub SVert n
+    fd = 2*pi/n
+    fm = 2*pi-0.5*fd
+    begin origin
+	begin rotate 180*VertR/n
+	    circle VertA fill GapC$
+	    for fi = 0 to fm step fd
+		amove 0 0
+		aline VertA*sin(fi) VertA*cos(fi)
+	    next fi
 	end rotate
     end origin
 end sub
@@ -2359,8 +2374,40 @@ end sub
 
 DefArrowL = 0.2
 DefArrowA = 0.075
+DefArrowR = 1
 ArrowL = DefArrowL ! length
 ArrowA = DefArrowA ! amplitude
+ArrowF = 0         ! fill with FillC$
+ArrowR = DefArrowR ! curvature of the arcin filled arrows
+
+sub Arrow0
+    begin origin
+	if ArrowF>0 then
+	    if ArrowR>0 then
+	     	fax = ArrowA/ArrowR
+	     	far = sqrt(fax^2+ArrowA^2)
+	     	faa = 180/pi*atan(ArrowA/fax)
+		amove -ArrowL-fax 0
+		begin path stroke fill FillC$
+		    narc far faa -faa
+		    aline 0 0
+		    aline -ArrowL ArrowA
+		end path
+	    else
+		amove -ArrowL ArrowA
+		begin path stroke fill FillC$
+		    aline -ArrowL -ArrowA
+		    aline 0 0
+		    aline -ArrowL ArrowA
+		end path
+	    end if
+	else
+	    amove -ArrowL -ArrowA
+	    aline 0 0
+	    aline -ArrowL ArrowA
+	end if
+    end origin
+end sub
 
 ! Arrow on the last line, fraction f from the beginning
 sub Arrow f
@@ -2379,11 +2426,7 @@ sub Arrow f
             end if
             begin rotate f1
                 amove fx1 fy1
-                begin origin
-                    aline -ArrowL ArrowA
-                    amove 0 0
-                    aline -ArrowL -ArrowA
-                end origin
+		@Arrow0
             end rotate
         end origin
         grestore
@@ -2437,12 +2480,9 @@ sub Mom f
             begin rotate f1
                 amove fx1 fy1
                 begin origin
-                    amove MomL 0
-                    aline -MomL 0
-                    amove MomL 0
-                    aline MomL-ArrowL ArrowA
-                    amove MomL 0
-                    aline MomL-ArrowL -ArrowA
+                    amove -MomL 0
+                    aline MomL 0
+		    @Arrow0
                 end origin
             end rotate
         end origin
@@ -2468,13 +2508,12 @@ sub DMom f
             begin rotate f1
                 amove fx1 fy1
                 begin origin
-                    amove MomL-ArrowL*DoubleA/ArrowA DoubleA
-                    aline -MomL DoubleA
-                    amove MomL-ArrowL*DoubleA/ArrowA -DoubleA
-                    aline -MomL -DoubleA
-                    amove MomL-ArrowL ArrowA
-                    aline MomL 0
-                    aline MomL-ArrowL -ArrowA
+		    amove -MomL DoubleA
+                    aline MomL-ArrowL*DoubleA/ArrowA DoubleA
+		    amove -MomL -DoubleA
+                    aline MomL-ArrowL*DoubleA/ArrowA -DoubleA
+		    amove MomL 0
+		    @Arrow0
                 end origin
             end rotate
         end origin
@@ -2499,14 +2538,18 @@ sub Mom2 f
                 begin rotate f1
                     if fc>0 then
                         arc f2 -f0 0
-                        amove f2-ArrowA -ArrowL
-                        aline f2 0
-                        aline f2+ArrowA -ArrowL
+			begin translate f2 0
+			    begin rotate 90
+				@Arrow0
+			    end rotate
+			end translate
                     else
                         arc f2 0 f0
-                        amove f2-ArrowA ArrowL
-                        aline f2 0
-                        aline f2+ArrowA ArrowL
+			begin translate f2 0
+			    begin rotate -90
+				@Arrow0
+			    end rotate
+			end translate
                     end if
                 end rotate
             end origin
@@ -2540,15 +2583,19 @@ sub DMom2 f
                         if fc>0 then
                             arc f2-DoubleA -f0 -f3
                             arc f2+DoubleA -f0 -f4
-                            amove f2-ArrowA -ArrowL
-                            aline f2 0
-                            aline f2+ArrowA -ArrowL
+			    begin translate f2 0
+				begin rotate 90
+				    @Arrow0
+				end rotate
+			    end translate
                         else
                             arc f2-DoubleA f3 f0
                             arc f2+DoubleA f4 f0
-                            amove f2-ArrowA ArrowL
-                            aline f2 0
-                            aline f2+ArrowA ArrowL
+			    begin translate f2 0
+				begin rotate -90
+				    @Arrow0
+				end rotate
+			    end translate
                         end if
                     end rotate
                 end origin
